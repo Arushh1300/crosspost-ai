@@ -1,0 +1,121 @@
+/* Shared Styling for Footer Pages (About, Contact, Legal) */
+.legal-page {
+    min-height: 100vh;
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-family: 'Inter', sans-serif;
+    padding: 4rem 1.5rem 6rem;
+    line-height: 1.6;
+}
+
+.legal-container {
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+/* Header */
+.legal-header {
+    margin-bottom: 4rem;
+    text-align: center;
+}
+
+.legal-header h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+}
+
+.legal-header p {
+    font-size: 1.1rem;
+    color: var(--text-muted);
+}
+
+/* Content Typography */
+.legal-content {
+    font-size: 1.05rem;
+    color: var(--text-muted);
+}
+
+.legal-content h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-top: 3rem;
+    margin-bottom: 1rem;
+    letter-spacing: -0.01em;
+}
+
+.legal-content h3 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--text-main);
+    margin-top: 2rem;
+    margin-bottom: 0.75rem;
+}
+
+.legal-content p {
+    margin-bottom: 1.5rem;
+}
+
+.legal-content ul {
+    margin-bottom: 1.5rem;
+    padding-left: 1.5rem;
+}
+
+.legal-content li {
+    margin-bottom: 0.5rem;
+}
+
+.legal-content a {
+    color: var(--primary);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s;
+}
+
+.legal-content a:hover {
+    border-bottom-color: var(--primary);
+}
+
+/* Specific Section Styles */
+.contact-grid {
+    display: grid;
+    gap: 2rem;
+    margin-top: 2rem;
+}
+
+.contact-item {
+    padding: 1.5rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.contact-label {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.contact-value {
+    font-size: 1.1rem;
+    color: var(--text-main);
+}
+
+/* Back Link */
+.back-link {
+    display: inline-block;
+    margin-bottom: 3rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.back-link:hover {
+    color: var(--text-main);
+}

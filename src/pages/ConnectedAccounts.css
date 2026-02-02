@@ -1,0 +1,167 @@
+/* Premium Connected Accounts Styling */
+
+.accounts-wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+    animation: fadeIn 0.4s ease-out;
+    padding-bottom: 4rem;
+}
+
+/* Header */
+.accounts-page-header {
+    margin-bottom: 3rem;
+    padding-top: 1rem;
+}
+
+.accounts-page-header h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+    margin-bottom: 0.5rem;
+}
+
+.accounts-page-header p {
+    color: var(--text-muted);
+    font-size: 1rem;
+}
+
+/* Main List Container */
+.accounts-list-container {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+/* Individual Row */
+.account-row-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.5rem 2rem;
+    border-bottom: 1px solid var(--border-color);
+    transition: background var(--transition-fast);
+}
+
+.account-row-item:last-child {
+    border-bottom: none;
+}
+
+.account-row-item:hover {
+    background: var(--bg-surface-hover);
+}
+
+/* Left Side: Icon & Info */
+.account-meta {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.platform-icon-box {
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radius-md);
+    background: var(--bg-app);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: all 0.2s;
+}
+
+.account-row-item:hover .platform-icon-box {
+    border-color: var(--text-muted);
+    color: var(--text-main);
+}
+
+.account-text h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 2px;
+}
+
+.account-status-text {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Status Indicators */
+.status-dot-small {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+.status-dot-small.active {
+    background: var(--success);
+    box-shadow: 0 0 6px rgba(51, 198, 137, 0.4);
+}
+
+.status-dot-small.inactive {
+    background: var(--text-faint);
+}
+
+/* Manual Label */
+.manual-tag {
+    font-size: 0.75rem;
+    color: var(--warning);
+    background: rgba(245, 158, 11, 0.1);
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 0.5rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+/* Right Side: Action Button */
+.account-action {
+    min-width: 100px;
+    text-align: right;
+}
+
+.btn-connect-toggle {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.btn-connect-toggle:hover {
+    background: var(--bg-app);
+    border-color: var(--text-muted);
+}
+
+.btn-connect-toggle.connected {
+    border-color: transparent;
+    color: var(--text-muted);
+}
+
+.btn-connect-toggle.connected:hover {
+    color: var(--error);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.btn-connect-toggle:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Empty State */
+.no-accounts-state {
+    padding: 3rem;
+    text-align: center;
+    color: var(--text-muted);
+}
