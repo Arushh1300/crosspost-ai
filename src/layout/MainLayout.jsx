@@ -2,12 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import { useAuth } from '../context/AuthContext';
-import { User, Settings, LogOut, ChevronDown } from 'lucide-react';
+import { User, Settings, LogOut, ChevronDown, Menu } from 'lucide-react';
 import './MainLayout.css';
 
 const MainLayout = () => {
     const { user, logout } = useAuth();
     const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const dropdownRef = useRef(null);
 
     // Close dropdown when clicking outside
@@ -24,6 +25,8 @@ const MainLayout = () => {
         };
     }, []);
 
+    const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+
     const getInitials = (name) => {
         return name
             ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)
@@ -32,10 +35,24 @@ const MainLayout = () => {
 
     return (
         <div className="app-container">
-            <Sidebar />
+            <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+
+            {/* Mobile Overlay */}
+            {isSidebarOpen && (
+                <div
+                    className="mobile-overlay"
+                    onClick={() => setIsSidebarOpen(false)}
+                />
+            )}
+
             <main className="main-content">
                 <header className="top-bar">
-                    <div className="breadcrumbs">Dashboard</div>
+                    <div className="header-left-group">
+                        <button className="mobile-menu-btn" onClick={toggleSidebar}>
+                            <Menu size={24} />
+                        </button>
+                        <div className="breadcrumbs">Dashboard</div>
+                    </div>
 
                     <div
                         className="user-profile"

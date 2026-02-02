@@ -45,6 +45,23 @@
     transition: background var(--transition-fast);
 }
 
+@media (max-width: 500px) {
+    .account-row-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+
+    .account-action {
+        width: 100%;
+        text-align: left;
+    }
+
+    .account-meta {
+        width: 100%;
+    }
+}
+
 .account-row-item:last-child {
     border-bottom: none;
 }

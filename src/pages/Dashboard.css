@@ -48,9 +48,16 @@
 /* Stats Grid */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 1.5rem;
     margin-bottom: 3rem;
+}
+
+@media (max-width: 640px) {
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
 }
 
 .stat-card {
@@ -172,6 +179,19 @@
     border-bottom: 1px solid var(--border-color);
     transition: background var(--transition-fast);
     gap: 1rem;
+}
+
+@media (max-width: 768px) {
+    .video-item {
+        grid-template-columns: 50px 1fr 60px;
+        gap: 0.75rem;
+    }
+
+    /* Hide specific columns on mobile */
+    .video-item>.platform-icons,
+    .video-item>.video-meta {
+        display: none;
+    }
 }
 
 .video-item:last-child {

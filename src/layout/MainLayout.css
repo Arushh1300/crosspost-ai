@@ -30,6 +30,22 @@
     border-bottom: 1px solid var(--border-color);
 }
 
+.header-left-group {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.mobile-menu-btn {
+    display: none;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    padding: 0.5rem;
+    cursor: pointer;
+    margin-left: -0.5rem;
+}
+
 .breadcrumbs {
     font-weight: 500;
     font-size: 0.95rem;
@@ -64,6 +80,38 @@
         opacity: 1;
         transform: translateY(0);
     }
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+    .main-content {
+        margin-left: 0;
+    }
+
+    .top-bar {
+        padding: 0 1rem;
+    }
+
+    .content-area {
+        padding: 1.5rem 1rem;
+    }
+
+    .mobile-menu-btn {
+        display: block;
+    }
+}
+
+/* Mobile Overlay */
+.mobile-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    z-index: 45;
+    animation: fadeIn 0.3s ease-out;
 }
 
 /* User Profile & Dropdown */
