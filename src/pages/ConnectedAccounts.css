@@ -1,4 +1,25 @@
-/* Premium Connected Accounts Styling */
+/* ====================================
+   Connected Accounts — Multi-Account UI
+   ==================================== */
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideDown {
+    from { opacity: 0; max-height: 0; }
+    to { opacity: 1; max-height: 800px; }
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.spin-icon {
+    animation: spin 1s linear infinite;
+}
 
 .accounts-wrapper {
     max-width: 800px;
@@ -10,175 +31,328 @@
 
 /* Header */
 .accounts-page-header {
-    margin-bottom: 3rem;
-    padding-top: 1rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 2.5rem;
+    padding-top: 0.5rem;
 }
 
 .accounts-page-header h1 {
-    font-size: 1.75rem;
+    font-size: 2rem;
     font-weight: 700;
     color: var(--text-main);
-    letter-spacing: -0.02em;
-    margin-bottom: 0.5rem;
+    letter-spacing: -0.03em;
+    margin-bottom: 0.35rem;
 }
 
 .accounts-page-header p {
     color: var(--text-muted);
-    font-size: 1rem;
+    font-size: 0.95rem;
+    max-width: 480px;
 }
 
-/* Main List Container */
-.accounts-list-container {
+.accounts-summary-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.85rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 0.3rem;
+}
+
+/* Platform Sections */
+.platforms-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.platform-section {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     overflow: hidden;
+    transition: border-color var(--transition-fast);
 }
 
-/* Individual Row */
-.account-row-item {
+.platform-section:hover {
+    border-color: var(--border-hover);
+}
+
+/* Platform Header Row */
+.platform-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.5rem 2rem;
-    border-bottom: 1px solid var(--border-color);
+    padding: 1.25rem 1.5rem;
+    cursor: pointer;
     transition: background var(--transition-fast);
+    user-select: none;
 }
 
-@media (max-width: 500px) {
-    .account-row-item {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1rem;
-    }
-
-    .account-action {
-        width: 100%;
-        text-align: left;
-    }
-
-    .account-meta {
-        width: 100%;
-    }
-}
-
-.account-row-item:last-child {
-    border-bottom: none;
-}
-
-.account-row-item:hover {
+.platform-header:hover {
     background: var(--bg-surface-hover);
 }
 
-/* Left Side: Icon & Info */
-.account-meta {
+.platform-header-left {
     display: flex;
     align-items: center;
-    gap: 1.25rem;
+    gap: 1rem;
 }
 
-.platform-icon-box {
-    width: 42px;
-    height: 42px;
+.platform-icon-circle {
+    width: 44px;
+    height: 44px;
     border-radius: var(--radius-md);
     background: var(--bg-app);
     border: 1px solid var(--border-color);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--text-muted);
+    color: var(--p-color, var(--text-muted));
     transition: all 0.2s;
+    flex-shrink: 0;
 }
 
-.account-row-item:hover .platform-icon-box {
-    border-color: var(--text-muted);
-    color: var(--text-main);
+.platform-header:hover .platform-icon-circle {
+    border-color: var(--p-color, var(--border-hover));
 }
 
-.account-text h3 {
-    font-size: 1rem;
+.platform-header-info h3 {
+    font-size: 0.95rem;
     font-weight: 600;
     color: var(--text-main);
-    margin-bottom: 2px;
-}
-
-.account-status-text {
-    font-size: 0.85rem;
-    color: var(--text-muted);
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    margin-bottom: 2px;
 }
 
-/* Status Indicators */
-.status-dot-small {
+.platform-header-info p {
+    font-size: 0.8rem;
+    color: var(--text-faint);
+}
+
+.multi-badge {
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background: rgba(94, 106, 210, 0.1);
+    color: var(--primary);
+    border: 1px solid rgba(94, 106, 210, 0.15);
+}
+
+.platform-header-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.account-count-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-full);
+    color: var(--success);
+    background: var(--success-bg);
+    border: 1px solid rgba(51, 198, 137, 0.2);
+}
+
+.expand-chevron {
+    color: var(--text-faint);
+    transition: transform 0.2s ease;
+}
+
+.expand-chevron.rotated {
+    transform: rotate(180deg);
+}
+
+/* Expanded Accounts Panel */
+.platform-accounts-panel {
+    border-top: 1px solid var(--border-color);
+    padding: 1rem 1.5rem 1.25rem;
+    background: rgba(0, 0, 0, 0.15);
+    animation: slideDown 0.25s ease-out;
+    overflow: hidden;
+}
+
+.no-account-msg {
+    padding: 0.75rem 0;
+    text-align: center;
+}
+
+.no-account-msg p {
+    font-size: 0.85rem;
+    color: var(--text-faint);
+}
+
+/* Account Cards */
+.account-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.account-card {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem 1rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    transition: all var(--transition-fast);
+}
+
+.account-card:hover {
+    border-color: var(--border-hover);
+    background: var(--bg-surface-hover);
+}
+
+.account-card-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--bg-app), var(--bg-surface-active));
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.account-card-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.account-card-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.account-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--text-faint);
+    margin-top: 1px;
+}
+
+.status-dot-live {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-}
-
-.status-dot-small.active {
     background: var(--success);
     box-shadow: 0 0 6px rgba(51, 198, 137, 0.4);
 }
 
-.status-dot-small.inactive {
-    background: var(--text-faint);
+.account-card-date {
+    color: var(--text-faint);
 }
 
-/* Manual Label */
-.manual-tag {
-    font-size: 0.75rem;
-    color: var(--warning);
-    background: rgba(245, 158, 11, 0.1);
-    padding: 2px 6px;
-    border-radius: 4px;
-    margin-left: 0.5rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-}
-
-/* Right Side: Action Button */
-.account-action {
-    min-width: 100px;
-    text-align: right;
-}
-
-.btn-connect-toggle {
+.account-disconnect-btn {
     background: transparent;
-    border: 1px solid var(--border-color);
-    color: var(--text-main);
-    padding: 0.5rem 1rem;
-    border-radius: var(--radius-md);
-    font-size: 0.85rem;
-    font-weight: 500;
+    border: 1px solid transparent;
+    color: var(--text-faint);
+    padding: 0.4rem;
+    border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: all var(--transition-fast);
+    transition: all 0.2s;
+    flex-shrink: 0;
 }
 
-.btn-connect-toggle:hover {
-    background: var(--bg-app);
-    border-color: var(--text-muted);
-}
-
-.btn-connect-toggle.connected {
-    border-color: transparent;
-    color: var(--text-muted);
-}
-
-.btn-connect-toggle.connected:hover {
+.account-disconnect-btn:hover:not(:disabled) {
     color: var(--error);
-    background: rgba(239, 68, 68, 0.1);
+    background: rgba(239, 68, 68, 0.06);
+    border-color: rgba(239, 68, 68, 0.15);
 }
 
-.btn-connect-toggle:disabled {
+.account-disconnect-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-/* Empty State */
-.no-accounts-state {
-    padding: 3rem;
-    text-align: center;
+/* Add Account Button */
+.btn-add-account {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+    background: transparent;
+    border: 1.5px dashed var(--border-hover);
+    border-radius: var(--radius-md);
     color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-add-account:hover:not(:disabled) {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: rgba(94, 106, 210, 0.04);
+}
+
+.btn-add-account:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+    .accounts-page-header {
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .accounts-page-header h1 {
+        font-size: 1.5rem;
+    }
+
+    .platform-header {
+        padding: 1rem 1.25rem;
+    }
+
+    .platform-header-left {
+        gap: 0.75rem;
+    }
+
+    .platform-icon-circle {
+        width: 38px;
+        height: 38px;
+    }
+
+    .platform-header-info h3 {
+        font-size: 0.85rem;
+    }
+
+    .platform-accounts-panel {
+        padding: 0.85rem 1rem;
+    }
+
+    .account-card {
+        padding: 0.7rem 0.85rem;
+    }
 }

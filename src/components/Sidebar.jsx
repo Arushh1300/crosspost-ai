@@ -1,13 +1,22 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, CloudUpload, Link2, Settings, LogOut, X } from 'lucide-react';
+import {
+    LayoutDashboard, CloudUpload, FileText, Calendar, BarChart3,
+    Link2, Settings, LogOut, X
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import './Sidebar.css';
 
 const Sidebar = ({ isOpen, onClose }) => {
+    const { logout } = useAuth();
+
     const navItems = [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-        { icon: CloudUpload, label: 'Upload Video', path: '/dashboard/upload' },
-        { icon: Link2, label: 'Connected Accounts', path: '/dashboard/accounts' },
+        { icon: CloudUpload, label: 'Upload', path: '/dashboard/upload' },
+        { icon: FileText, label: 'Posts', path: '/dashboard/posts' },
+        { icon: Calendar, label: 'Scheduler', path: '/dashboard/scheduler' },
+        { icon: BarChart3, label: 'Analytics', path: '/dashboard/analytics' },
+        { icon: Link2, label: 'Accounts', path: '/dashboard/accounts' },
         { icon: Settings, label: 'Settings', path: '/dashboard/settings' },
     ];
 
@@ -27,8 +36,9 @@ const Sidebar = ({ isOpen, onClose }) => {
                     <NavLink
                         key={item.path}
                         to={item.path}
+                        end={item.path === '/dashboard'}
                         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                        onClick={onClose} // Close sidebar on mobile nav click
+                        onClick={onClose}
                     >
                         <item.icon size={20} />
                         <span>{item.label}</span>
@@ -37,7 +47,7 @@ const Sidebar = ({ isOpen, onClose }) => {
             </nav>
 
             <div className="sidebar-footer">
-                <button className="nav-item logout-btn">
+                <button className="nav-item logout-btn" onClick={logout}>
                     <LogOut size={20} />
                     <span>Logout</span>
                 </button>

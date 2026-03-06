@@ -28,10 +28,12 @@ const MainLayout = () => {
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
     const getInitials = (name) => {
-        return name
-            ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)
-            : 'U';
+        const n = name || 'U';
+        return n.split(' ').map(c => c[0]).join('').toUpperCase().substring(0, 2);
     };
+
+    const userName = user?.user_metadata?.full_name || user?.name || 'User';
+    const userEmail = user?.email || '';
 
     return (
         <div className="app-container">
@@ -60,10 +62,10 @@ const MainLayout = () => {
                         ref={dropdownRef}
                     >
                         <div className="avatar">
-                            {user?.avatar ? (
-                                <img src={user.avatar} alt="Profile" style={{ width: '100%', height: '100%', borderRadius: '50%' }} />
+                            {user?.user_metadata?.avatar_url ? (
+                                <img src={user.user_metadata.avatar_url} alt="Profile" style={{ width: '100%', height: '100%', borderRadius: '50%' }} />
                             ) : (
-                                getInitials(user?.name)
+                                getInitials(userName)
                             )}
                         </div>
                         <ChevronDown size={16} color="var(--text-muted)" />
@@ -71,8 +73,8 @@ const MainLayout = () => {
                         {dropdownOpen && (
                             <div className="profile-dropdown">
                                 <div className="dropdown-header">
-                                    <div className="user-name">{user?.name || 'User'}</div>
-                                    <div className="user-email">{user?.email || 'email@example.com'}</div>
+                                    <div className="user-name">{userName}</div>
+                                    <div className="user-email">{userEmail}</div>
                                 </div>
 
                                 <Link to="/dashboard/settings" className="dropdown-item">

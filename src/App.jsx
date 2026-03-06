@@ -2,6 +2,9 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import MainLayout from './layout/MainLayout';
 import Dashboard from './pages/Dashboard';
 import Upload from './pages/Upload';
+import Posts from './pages/Posts';
+import Scheduler from './pages/Scheduler';
+import Analytics from './pages/Analytics';
 import ConnectedAccounts from './pages/ConnectedAccounts';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
@@ -15,6 +18,7 @@ import About from './pages/About';
 import Contact from './pages/Contact';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
+import YouTubeCallback from './pages/YouTubeCallback';
 
 function App() {
   return (
@@ -44,6 +48,7 @@ const AppRoutes = () => {
       <Route path="/contact" element={<Contact />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<TermsOfService />} />
+      <Route path="/youtube-callback" element={<YouTubeCallback />} />
 
       <Route path="/dashboard" element={
         <ProtectedRoute>
@@ -52,6 +57,9 @@ const AppRoutes = () => {
       }>
         <Route index element={<Dashboard />} />
         <Route path="upload" element={<Upload />} />
+        <Route path="posts" element={<Posts />} />
+        <Route path="scheduler" element={<Scheduler />} />
+        <Route path="analytics" element={<Analytics />} />
         <Route path="accounts" element={<ConnectedAccounts />} />
         <Route path="settings" element={<Settings />} />
       </Route>

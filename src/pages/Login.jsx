@@ -2,25 +2,25 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../config';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../components/Button';
-import { Input } from '../components/Input';
 import './Auth.css';
 
 const Login = () => {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { login, loginWithDemo } = useAuth();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({ email: '', password: '' });
+    const [error, setError] = useState(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
+        setError(null);
         try {
             await login(formData.email, formData.password);
-            // Navigation handled by router/protected route logic naturally, but let's push
             navigate('/dashboard');
         } catch (error) {
             console.error(error);
+            setError(error.message || 'Failed to sign in');
         } finally {
             setLoading(false);
         }
@@ -48,6 +48,36 @@ const Login = () => {
                         <h2>Welcome back</h2>
                         <p>Sign in to your account</p>
                     </div>
+
+                    {error && (
+                        <div style={{
+                            padding: '10px',
+                            background: 'rgba(239, 68, 68, 0.1)',
+                            border: '1px solid rgba(239, 68, 68, 0.2)',
+                            color: '#EF4444',
+                            borderRadius: '6px',
+                            marginBottom: '1rem',
+                            fontSize: '0.9rem'
+                        }}>
+                            {error}
+                            <button
+                                onClick={loginWithDemo}
+                                style={{
+                                    marginTop: '8px',
+                                    padding: '4px 8px',
+                                    background: 'rgba(239, 68, 68, 0.1)',
+                                    color: '#EF4444',
+                                    border: '1px solid currentColor',
+                                    borderRadius: '4px',
+                                    fontSize: '0.8rem',
+                                    cursor: 'pointer',
+                                    width: '100%'
+                                }}
+                            >
+                                Continue in Demo Mode
+                            </button>
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit}>
                         <div className="form-group">

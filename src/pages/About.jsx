@@ -40,7 +40,7 @@ const About = () => {
                     </p>
                     <p>
                         We built this tool because we needed it ourselves. We were tired of the manual drudgery of posting to
-                        YouTube, TikTok, and Instagram separately. We knew there had to be a better way.
+                        YouTube, Instagram, and LinkedIn separately. We knew there had to be a better way.
                     </p>
 
                     <h2>Our Philosophy</h2>

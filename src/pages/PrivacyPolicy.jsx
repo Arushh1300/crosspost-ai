@@ -33,7 +33,7 @@ const PrivacyPolicy = () => {
                     </p>
                     <p>
                         <strong>Connected Accounts:</strong> To provide our service, we require access tokens for your connected
-                        social media accounts (YouTube, Instagram, TikTok). We use these tokens strictly for the purpose of
+                        social media accounts (YouTube, Instagram, LinkedIn, Facebook). We use these tokens strictly for the purpose of
                         publishing content on your behalf. We do not store your passwords.
                     </p>
                     <p>
@@ -57,7 +57,7 @@ const PrivacyPolicy = () => {
 
                     <h2>4. Third-Party Services</h2>
                     <p>
-                        Our service integrates with third-party platforms like YouTube, Instagram, and TikTok.
+                        Our service integrates with third-party platforms like YouTube, Instagram, LinkedIn, and Facebook.
                         Your use of these platforms is also subject to their respective privacy policies.
                     </p>
 

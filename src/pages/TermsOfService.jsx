@@ -45,7 +45,7 @@ const TermsOfService = () => {
                     <p>
                         You retain all rights to the content you upload and publish via Crosspost AI.
                         We do not claim ownership of your content. You are solely responsible for ensuring that your content
-                        complies with the terms of service of the platforms you publish to (e.g., YouTube, Instagram, TikTok)
+                        complies with the terms of service of the platforms you publish to (e.g., YouTube, Instagram, Facebook)
                         and applicable laws.
                     </p>
 

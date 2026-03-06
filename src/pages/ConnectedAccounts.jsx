@@ -1,112 +1,407 @@
-import React, { useState, useEffect } from 'react';
-import { api } from '../services/api';
+import React, { useState, useEffect, useRef } from 'react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Youtube, Facebook, Linkedin, Instagram, FileVideo } from 'lucide-react';
+import {
+    Youtube, Facebook, Linkedin, Instagram,
+    Plus, Trash2, User, ChevronDown, Shield, RefreshCw
+} from 'lucide-react';
 import './ConnectedAccounts.css';
 
+const PLATFORMS = [
+    {
+        id: 'youtube',
+        name: 'YouTube',
+        icon: Youtube,
+        color: '#FF0000',
+        supportsMultiple: true,
+        description: 'Upload videos to your YouTube channels',
+    },
+    {
+        id: 'instagram',
+        name: 'Instagram',
+        icon: Instagram,
+        color: '#E4405F',
+        supportsMultiple: true,
+        description: 'Post Reels to your Instagram accounts',
+    },
+    {
+        id: 'linkedin',
+        name: 'LinkedIn',
+        icon: Linkedin,
+        color: '#0A66C2',
+        supportsMultiple: false,
+        description: 'Share videos on LinkedIn',
+    },
+    {
+        id: 'facebook',
+        name: 'Facebook',
+        icon: Facebook,
+        color: '#1877F2',
+        supportsMultiple: false,
+        description: 'Post to Facebook pages',
+    },
+];
+
 const ConnectedAccounts = () => {
+    const { user } = useAuth();
     const { showToast } = useToast();
     const [accounts, setAccounts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [processingId, setProcessingId] = useState(null);
+    const [expandedPlatform, setExpandedPlatform] = useState(null);
+
+    const popupIntervalRef = useRef(null);
 
     useEffect(() => {
-        loadAccounts();
+        if (user) loadAccounts();
+    }, [user]);
+
+    useEffect(() => {
+        localStorage.removeItem('youtube_oauth_in_progress');
+        return () => {
+            if (popupIntervalRef.current) clearInterval(popupIntervalRef.current);
+            localStorage.removeItem('youtube_oauth_in_progress');
+        };
     }, []);
 
     const loadAccounts = async () => {
         try {
-            const data = await api.getAccounts();
-            setAccounts(data);
+            const { data, error } = await supabase
+                .from('connected_accounts')
+                .select('*')
+                .eq('user_id', user.id)
+                .order('created_at', { ascending: true });
+
+            if (error) throw error;
+            setAccounts(data || []);
         } catch (error) {
+            console.error('Error loading accounts:', error);
             showToast('Failed to load accounts', 'error');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleToggle = async (platform) => {
-        const isConnected = accounts.find(a => a.id === platform.id)?.connected;
-        setProcessingId(platform.id);
-
-        // Simulate API delay
-        setTimeout(() => {
-            const newStatus = !isConnected;
-
-            setAccounts(prev => prev.map(acc =>
-                acc.id === platform.id ? { ...acc, connected: newStatus } : acc
-            ));
-
-            showToast(
-                newStatus ? `Connected to ${platform.name}` : `Disconnected from ${platform.name}`,
-                newStatus ? 'success' : 'default'
-            );
-            setProcessingId(null);
-        }, 800);
+    const getAccountsForPlatform = (platformId) => {
+        return accounts.filter(a => a.platform === platformId);
     };
 
-    if (loading) return <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading accounts...</div>;
+    const getAccountDisplayName = (account) => {
+        return account.account_name || account.channel_name || `Account #${account.id?.slice(-4) || '—'}`;
+    };
 
-    const platforms = [
-        { id: 'youtube', name: 'YouTube', icon: Youtube, manual: false },
-        { id: 'instagram', name: 'Instagram', icon: Instagram, manual: true },
-        { id: 'tiktok', name: 'TikTok', icon: FileVideo, manual: true },
-        { id: 'facebook', name: 'Facebook', icon: Facebook, manual: false },
-        { id: 'linkedin', name: 'LinkedIn', icon: Linkedin, manual: false },
-    ];
+    // Connect a new account for a platform
+    const connectAccount = async (platform) => {
+        if (platform.id === 'youtube') {
+            await connectYouTube();
+        } else {
+            // Generic connect (demo insert)
+            setProcessingId(platform.id);
+            try {
+                const existingAccounts = getAccountsForPlatform(platform.id);
+                const accountNum = existingAccounts.length + 1;
 
-    const hasConnections = accounts.some(a => a.connected);
+                const { data, error } = await supabase
+                    .from('connected_accounts')
+                    .insert({
+                        user_id: user.id,
+                        platform: platform.id,
+                        account_name: `${platform.name} Account ${accountNum}`,
+                        access_token: 'temp_token_for_demo',
+                    })
+                    .select()
+                    .single();
+
+                if (error) throw error;
+
+                setAccounts(prev => [...prev, data]);
+                showToast(`Connected to ${platform.name}`, 'success');
+            } catch (error) {
+                console.error('Error connecting account:', error);
+                showToast(`Failed to connect ${platform.name}`, 'error');
+            } finally {
+                setProcessingId(null);
+            }
+        }
+    };
+
+    // Disconnect a specific account by its DB id
+    const disconnectAccount = async (account) => {
+        const platform = PLATFORMS.find(p => p.id === account.platform);
+        setProcessingId(account.id);
+        try {
+            const { error } = await supabase
+                .from('connected_accounts')
+                .delete()
+                .eq('id', account.id);
+
+            if (error) throw error;
+
+            setAccounts(prev => prev.filter(a => a.id !== account.id));
+            showToast(`Disconnected ${getAccountDisplayName(account)}`, 'default');
+        } catch (error) {
+            console.error('Error disconnecting account:', error);
+            showToast('Failed to disconnect account', 'error');
+        } finally {
+            setProcessingId(null);
+        }
+    };
+
+    const connectYouTube = async () => {
+        try {
+            const { data: { session: originalSession } } = await supabase.auth.getSession();
+            if (!originalSession) {
+                showToast('You must be logged in to connect YouTube', 'error');
+                return;
+            }
+
+            localStorage.setItem('youtube_oauth_in_progress', 'true');
+
+            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+            const redirectTo = `${window.location.origin}/youtube-callback`;
+            const scopes = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+
+            const authUrl = `${supabaseUrl}/auth/v1/authorize?provider=google&scopes=${encodeURIComponent(scopes)}&redirect_to=${encodeURIComponent(redirectTo)}`;
+
+            const width = 500;
+            const height = 600;
+            const left = window.screenX + (window.outerWidth - width) / 2;
+            const top = window.screenY + (window.outerHeight - height) / 2;
+            const popup = window.open(
+                authUrl,
+                'youtube-oauth',
+                `width=${width},height=${height},left=${left},top=${top},scrollbars=yes`
+            );
+
+            if (!popup) {
+                localStorage.removeItem('youtube_oauth_in_progress');
+                showToast('Popup was blocked. Please allow popups for this site.', 'error');
+                return;
+            }
+
+            setProcessingId('youtube-new');
+
+            popupIntervalRef.current = setInterval(async () => {
+                try {
+                    if (popup.closed) {
+                        clearInterval(popupIntervalRef.current);
+                        popupIntervalRef.current = null;
+                        localStorage.removeItem('youtube_oauth_in_progress');
+
+                        await supabase.auth.setSession({
+                            access_token: originalSession.access_token,
+                            refresh_token: originalSession.refresh_token,
+                        });
+
+                        setProcessingId(null);
+                        return;
+                    }
+
+                    const popupUrl = popup.location.href;
+                    if (!popupUrl || !popupUrl.startsWith(window.location.origin)) return;
+
+                    const hashParams = new URLSearchParams(popup.location.hash.substring(1));
+                    const providerToken = hashParams.get('provider_token');
+                    const accessToken = hashParams.get('access_token');
+
+                    if (providerToken || accessToken) {
+                        clearInterval(popupIntervalRef.current);
+                        popupIntervalRef.current = null;
+                        popup.close();
+
+                        const tokenToStore = providerToken || accessToken;
+
+                        // Fetch channel info to get a display name
+                        let channelName = null;
+                        try {
+                            const channelRes = await fetch(
+                                'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
+                                { headers: { Authorization: `Bearer ${tokenToStore}` } }
+                            );
+                            if (channelRes.ok) {
+                                const channelData = await channelRes.json();
+                                if (channelData.items?.length > 0) {
+                                    channelName = channelData.items[0].snippet.title;
+                                }
+                            }
+                        } catch (e) {
+                            console.warn('Could not fetch channel name:', e);
+                        }
+
+                        // Insert as a NEW row (not upsert) to support multiple accounts
+                        const { error: insertError } = await supabase
+                            .from('connected_accounts')
+                            .insert({
+                                user_id: user.id,
+                                platform: 'youtube',
+                                account_name: channelName || `YouTube Channel`,
+                                access_token: tokenToStore,
+                                created_at: new Date().toISOString(),
+                            });
+
+                        if (insertError) {
+                            console.error('Error saving YouTube connection:', insertError);
+                            showToast('Failed to save YouTube connection', 'error');
+                        } else {
+                            showToast(`YouTube channel "${channelName || 'Unknown'}" connected!`, 'success');
+                            await loadAccounts();
+                        }
+
+                        localStorage.removeItem('youtube_oauth_in_progress');
+                        await supabase.auth.setSession({
+                            access_token: originalSession.access_token,
+                            refresh_token: originalSession.refresh_token,
+                        });
+
+                        setProcessingId(null);
+                    }
+                } catch (e) {
+                    // Cross-origin errors are expected
+                }
+            }, 500);
+        } catch (error) {
+            console.error('YouTube connection error:', error);
+            showToast('An unexpected error occurred while connecting YouTube', 'error');
+            localStorage.removeItem('youtube_oauth_in_progress');
+            setProcessingId(null);
+        }
+    };
+
+    const togglePlatformExpand = (platformId) => {
+        setExpandedPlatform(prev => prev === platformId ? null : platformId);
+    };
+
+    if (loading) {
+        return (
+            <div className="accounts-wrapper">
+                <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    Loading accounts...
+                </div>
+            </div>
+        );
+    }
+
+    const totalAccounts = accounts.length;
 
     return (
         <div className="accounts-wrapper">
             <div className="accounts-page-header">
-                <h1>Connected Accounts</h1>
-                <p>Connect your social profiles to enable auto-publishing.</p>
+                <div>
+                    <h1>Connected Accounts</h1>
+                    <p>Connect your social profiles to enable auto-publishing. Add multiple channels or pages per platform.</p>
+                </div>
+                <div className="accounts-summary-badge">
+                    <Shield size={14} />
+                    {totalAccounts} account{totalAccounts !== 1 ? 's' : ''} connected
+                </div>
             </div>
 
-            <div className="accounts-list-container">
-                {platforms.map(platform => {
-                    const account = accounts.find(a => a.id === platform.id) || { connected: false };
-                    const isConnected = account.connected;
-                    const isProcessing = processingId === platform.id;
+            <div className="platforms-list">
+                {PLATFORMS.map(platform => {
+                    const platformAccounts = getAccountsForPlatform(platform.id);
+                    const isExpanded = expandedPlatform === platform.id || platformAccounts.length > 0;
                     const Icon = platform.icon;
+                    const isProcessing = processingId === platform.id || processingId === `${platform.id}-new` || processingId === 'youtube-new' && platform.id === 'youtube';
 
                     return (
-                        <div key={platform.id} className="account-row-item">
-                            <div className="account-meta">
-                                <div className="platform-icon-box">
-                                    <Icon size={20} />
-                                </div>
-                                <div className="account-text">
-                                    <h3>
-                                        {platform.name}
-                                        {platform.manual && <span className="manual-tag">Manual Post</span>}
-                                    </h3>
-                                    <div className="account-status-text">
-                                        <div className={`status-dot-small ${isConnected ? 'active' : 'inactive'}`} />
-                                        {isConnected ? 'Connected' : 'Not connected'}
+                        <div key={platform.id} className="platform-section">
+                            {/* Platform Header */}
+                            <div
+                                className={`platform-header ${isExpanded ? 'expanded' : ''}`}
+                                onClick={() => togglePlatformExpand(platform.id)}
+                            >
+                                <div className="platform-header-left">
+                                    <div className="platform-icon-circle" style={{ '--p-color': platform.color }}>
+                                        <Icon size={20} />
                                     </div>
+                                    <div className="platform-header-info">
+                                        <h3>
+                                            {platform.name}
+                                            {platform.supportsMultiple && (
+                                                <span className="multi-badge">Multi-account</span>
+                                            )}
+                                        </h3>
+                                        <p>{platform.description}</p>
+                                    </div>
+                                </div>
+                                <div className="platform-header-right">
+                                    {platformAccounts.length > 0 && (
+                                        <div className="account-count-badge">
+                                            {platformAccounts.length} connected
+                                        </div>
+                                    )}
+                                    <ChevronDown
+                                        size={18}
+                                        className={`expand-chevron ${isExpanded ? 'rotated' : ''}`}
+                                    />
                                 </div>
                             </div>
 
-                            <div className="account-action">
-                                <button
-                                    className={`btn-connect-toggle ${isConnected ? 'connected' : ''}`}
-                                    onClick={() => handleToggle(platform)}
-                                    disabled={isProcessing}
-                                >
-                                    {isProcessing ? 'Saving...' : (isConnected ? 'Disconnect' : 'Connect')}
-                                </button>
-                            </div>
+                            {/* Expanded: Account List */}
+                            {isExpanded && (
+                                <div className="platform-accounts-panel">
+                                    {platformAccounts.length === 0 ? (
+                                        <div className="no-account-msg">
+                                            <p>No {platform.name} accounts connected yet.</p>
+                                        </div>
+                                    ) : (
+                                        <div className="account-cards-list">
+                                            {platformAccounts.map(account => (
+                                                <div key={account.id} className="account-card">
+                                                    <div className="account-card-avatar">
+                                                        <User size={16} />
+                                                    </div>
+                                                    <div className="account-card-info">
+                                                        <div className="account-card-name">
+                                                            {getAccountDisplayName(account)}
+                                                        </div>
+                                                        <div className="account-card-meta">
+                                                            <div className="status-dot-live" />
+                                                            Connected
+                                                            {account.created_at && (
+                                                                <span className="account-card-date">
+                                                                    · {new Date(account.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        className="account-disconnect-btn"
+                                                        onClick={() => disconnectAccount(account)}
+                                                        disabled={processingId === account.id}
+                                                        title="Disconnect this account"
+                                                    >
+                                                        {processingId === account.id ? (
+                                                            <RefreshCw size={14} className="spin-icon" />
+                                                        ) : (
+                                                            <Trash2 size={14} />
+                                                        )}
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* Add Another Account */}
+                                    {(platform.supportsMultiple || platformAccounts.length === 0) && (
+                                        <button
+                                            className="btn-add-account"
+                                            onClick={() => connectAccount(platform)}
+                                            disabled={isProcessing}
+                                        >
+                                            {isProcessing ? (
+                                                <><RefreshCw size={15} className="spin-icon" /> Connecting...</>
+                                            ) : (
+                                                <><Plus size={15} /> {platformAccounts.length > 0 ? `Add another ${platform.name} account` : `Connect ${platform.name}`}</>
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     );
                 })}
-
-                {!hasConnections && (
-                    <div className="no-accounts-state">
-                        No accounts connected. Link a platform to get started.
-                    </div>
-                )}
             </div>
         </div>
     );

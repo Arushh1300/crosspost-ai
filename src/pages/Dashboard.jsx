@@ -1,272 +1,669 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
     Plus, Video, Calendar, AlertCircle, CheckCircle2,
-    MoreHorizontal, Edit2, Trash2, Sparkles,
-    Youtube, Facebook, Linkedin, Instagram
+    MoreHorizontal, Edit2, Trash2,
+    Youtube, Facebook, Linkedin, Instagram,
+    Eye, Users, Film, ExternalLink, Clock, ArrowRight,
+    BarChart3, TrendingUp, Link2, ChevronDown
 } from 'lucide-react';
-import { Button } from '../components/Button';
+import {
+    ResponsiveContainer, AreaChart, Area,
+    BarChart, Bar,
+    XAxis, YAxis, Tooltip, CartesianGrid
+} from 'recharts';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import './Dashboard.css';
 
+// Mock chart data generators (replace with real API data later)
+const generateViewsData = () => {
+    const data = [];
+    const now = new Date();
+    for (let i = 29; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - i);
+        data.push({
+            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            views: Math.floor(Math.random() * 4000) + 500,
+        });
+    }
+    return data;
+};
+
+const generateSubscriberData = () => {
+    const data = [];
+    const now = new Date();
+    let subs = 1200;
+    for (let i = 29; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - i);
+        subs += Math.floor(Math.random() * 80) - 10;
+        data.push({
+            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            subscribers: subs,
+        });
+    }
+    return data;
+};
+
+const platformPerformanceData = [
+    { platform: 'YouTube', views: 12400, engagement: 8.2 },
+    { platform: 'Instagram', views: 5800, engagement: 12.1 },
+    { platform: 'LinkedIn', views: 2300, engagement: 6.4 },
+    { platform: 'Facebook', views: 3100, engagement: 4.8 },
+];
+
+const PLATFORM_COLORS = {
+    youtube: '#FF0000',
+    instagram: '#E4405F',
+    linkedin: '#0A66C2',
+    facebook: '#1877F2',
+};
+
 const Dashboard = () => {
+    const { user } = useAuth();
     const navigate = useNavigate();
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
-    const [videos, setVideos] = useState([]);
     const [accounts, setAccounts] = useState([]);
-    const [filter, setFilter] = useState('ALL');
+
+    // Account selector
+    const [selectedAccountId, setSelectedAccountId] = useState('all');
+    const [dropdownOpen, setDropdownOpen] = useState(false);
+
+    // YouTube insights per account
+    const [ytInsightsMap, setYtInsightsMap] = useState({});
+    const [insightsLoading, setInsightsLoading] = useState(false);
+
+    // Recent uploads from posts table
+    const [recentUploads, setRecentUploads] = useState([]);
+    const [uploadsLoading, setUploadsLoading] = useState(true);
+
+    // Chart data
+    const viewsData = useMemo(() => generateViewsData(), []);
+    const subscriberData = useMemo(() => generateSubscriberData(), []);
 
     useEffect(() => {
-        fetchDashboardData();
-    }, []);
+        if (user) {
+            fetchDashboardData();
+            fetchRecentUploads();
+        }
+    }, [user]);
+
+    // ---- Supabase Realtime: auto-refresh when new posts are inserted ----
+    useEffect(() => {
+        if (!user) return;
+
+        const channel = supabase
+            .channel('posts-realtime')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'posts',
+                    filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                    // Prepend the new record to the list so UI updates instantly
+                    setRecentUploads(prev => {
+                        const newRow = payload.new;
+                        // Avoid duplicates if the record is already in the list
+                        if (prev.some(p => p.id === newRow.id)) return prev;
+                        return [newRow, ...prev].slice(0, 10);
+                    });
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [user]);
 
     const fetchDashboardData = async () => {
         try {
-            const [videosData, accountsData] = await Promise.all([
-                api.getVideos(),
-                api.getAccounts()
-            ]);
-            setVideos(videosData);
-            setAccounts(accountsData);
+            const { data, error } = await supabase
+                .from('connected_accounts')
+                .select('*')
+                .eq('user_id', user.id);
+
+            if (error) throw error;
+            const fetchedAccounts = data || [];
+            setAccounts(fetchedAccounts);
+
+            // Fetch YouTube insights for ALL connected YouTube accounts
+            const ytAccounts = fetchedAccounts.filter(a => a.platform === 'youtube');
+            if (ytAccounts.length > 0) {
+                fetchAllYouTubeInsights(ytAccounts);
+            }
         } catch (error) {
+            console.error(error);
             showToast('Failed to load dashboard data', 'error');
         } finally {
             setLoading(false);
         }
     };
 
-    const stats = {
-        total: videos.length,
-        posted: videos.filter(v => v.status === 'POSTED').length,
-        scheduled: videos.filter(v => v.status === 'SCHEDULED').length,
-        manual: videos.filter(v => v.status === 'MANUAL_REQUIRED').length
+    const fetchAllYouTubeInsights = async (ytAccounts) => {
+        setInsightsLoading(true);
+        const insightsMap = {};
+
+        await Promise.all(
+            ytAccounts.map(async (account) => {
+                try {
+                    const response = await fetch(
+                        'https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&mine=true',
+                        { headers: { Authorization: `Bearer ${account.access_token}` } }
+                    );
+
+                    if (!response.ok) return;
+
+                    const data = await response.json();
+                    if (data.items && data.items.length > 0) {
+                        const stats = data.items[0].statistics;
+                        const snippet = data.items[0].snippet;
+                        insightsMap[account.id] = {
+                            subscriberCount: parseInt(stats.subscriberCount || 0),
+                            viewCount: parseInt(stats.viewCount || 0),
+                            videoCount: parseInt(stats.videoCount || 0),
+                            channelTitle: snippet?.title || account.account_name || 'YouTube Channel',
+                        };
+                    }
+                } catch (err) {
+                    console.error(`Failed to fetch insights for ${account.id}:`, err);
+                }
+            })
+        );
+
+        setYtInsightsMap(insightsMap);
+        setInsightsLoading(false);
     };
 
-    const filteredVideos = videos.filter(video => {
-        if (filter === 'ALL') return true;
-        return video.status === filter;
-    });
+    const fetchRecentUploads = async () => {
+        try {
+            const { data, error } = await supabase
+                .from('posts')
+                .select('*')
+                .eq('user_id', user.id)
+                .order('created_at', { ascending: false })
+                .limit(10);
 
-    const getPlatformIcon = (platform) => {
-        const props = { size: 14 };
-        switch (platform.toLowerCase()) {
+            if (error) throw error;
+            setRecentUploads(data || []);
+        } catch (err) {
+            console.error('Error fetching recent uploads:', err);
+        } finally {
+            setUploadsLoading(false);
+        }
+    };
+
+    // ---- Account selector options ----
+    const accountOptions = useMemo(() => {
+        const options = [{ id: 'all', label: 'All Accounts', platform: null }];
+        accounts.forEach(acc => {
+            const platformName = acc.platform.charAt(0).toUpperCase() + acc.platform.slice(1);
+            const accName = acc.account_name || acc.channel_name || `Account`;
+            options.push({
+                id: acc.id,
+                label: `${platformName} – ${accName}`,
+                platform: acc.platform,
+            });
+        });
+        return options;
+    }, [accounts]);
+
+    const selectedOption = accountOptions.find(o => o.id === selectedAccountId) || accountOptions[0];
+
+    // ---- Computed analytics ----
+    const analytics = useMemo(() => {
+        let totalSubs = 0;
+        let totalViews = 0;
+        let totalVideos = 0;
+
+        if (selectedAccountId === 'all') {
+            // Aggregate across all YouTube accounts
+            Object.values(ytInsightsMap).forEach(ins => {
+                totalSubs += ins.subscriberCount;
+                totalViews += ins.viewCount;
+                totalVideos += ins.videoCount;
+            });
+        } else {
+            // Specific account
+            const ins = ytInsightsMap[selectedAccountId];
+            if (ins) {
+                totalSubs = ins.subscriberCount;
+                totalViews = ins.viewCount;
+                totalVideos = ins.videoCount;
+            }
+        }
+
+        return {
+            subscribers: totalSubs,
+            views: totalViews,
+            videos: totalVideos,
+            connectedAccounts: accounts.length,
+            totalUploads: recentUploads.length,
+        };
+    }, [selectedAccountId, ytInsightsMap, accounts, recentUploads]);
+
+    // ---- Filtered uploads ----
+    const filteredUploads = useMemo(() => {
+        if (selectedAccountId === 'all') return recentUploads;
+        return recentUploads.filter(u => u.account_id === selectedAccountId);
+    }, [selectedAccountId, recentUploads]);
+
+    // ---- Helpers ----
+    const getPlatformIcon = (platform, size = 14) => {
+        const props = { size };
+        switch (platform?.toLowerCase()) {
             case 'youtube': return <Youtube {...props} color="#FF0000" />;
             case 'facebook': return <Facebook {...props} color="#1877F2" />;
             case 'linkedin': return <Linkedin {...props} color="#0A66C2" />;
             case 'instagram': return <Instagram {...props} color="#E4405F" />;
-            case 'tiktok': return <span style={{ fontSize: '10px', fontWeight: 'bold' }}>TK</span>;
             default: return <Video {...props} />;
         }
     };
 
-    const formatDate = (dateString) => {
-        if (!dateString) return '-';
-        return new Date(dateString).toLocaleDateString('en-US', {
-            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-        });
+    const formatNumber = (num) => {
+        if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+        if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+        return num.toLocaleString();
     };
 
-    const handleDelete = async (e, id) => {
-        e.preventDefault(); // Prevent navigation if within Link
-        if (window.confirm('Are you sure you want to delete this video?')) {
-            // In a real app, call api.deleteVideo(id)
-            const newVideos = videos.filter(v => v.id !== id);
-            setVideos(newVideos);
-            // Update local storage to persist
-            localStorage.setItem('videos', JSON.stringify(newVideos));
-            showToast('Video deleted', 'success');
+    const formatRelativeDate = (dateString) => {
+        if (!dateString) return '';
+        const now = new Date();
+        const date = new Date(dateString);
+        const diffMs = now - date;
+        const diffMin = Math.floor(diffMs / 60000);
+        const diffHrs = Math.floor(diffMs / 3600000);
+        const diffDays = Math.floor(diffMs / 86400000);
+
+        if (diffMin < 1) return 'Just now';
+        if (diffMin < 60) return `${diffMin}m ago`;
+        if (diffHrs < 24) return `${diffHrs}h ago`;
+        if (diffDays < 7) return `${diffDays}d ago`;
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    };
+
+    const handleDeleteUpload = async (e, id) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (window.confirm('Remove this upload record?')) {
+            try {
+                const { error } = await supabase.from('posts').delete().eq('id', id);
+                if (error) throw error;
+                setRecentUploads(prev => prev.filter(u => u.id !== id));
+                showToast('Upload record removed', 'success');
+            } catch (err) {
+                console.error('Error deleting upload:', err);
+                showToast('Failed to delete upload', 'error');
+            }
         }
     };
 
+    // Custom tooltip for charts
+    const CustomTooltip = ({ active, payload, label }) => {
+        if (!active || !payload?.length) return null;
+        return (
+            <div className="chart-tooltip">
+                <div className="chart-tooltip-label">{label}</div>
+                {payload.map((p, i) => (
+                    <div key={i} className="chart-tooltip-value" style={{ color: p.color }}>
+                        {p.name}: {formatNumber(p.value)}
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
     if (loading) {
-        return <div style={{ padding: '2rem', textAlign: 'center' }}>Loading dashboard...</div>;
+        return (
+            <div className="dashboard-container">
+                <div className="dashboard-loading">
+                    <div className="loading-spinner" />
+                    <span>Loading dashboard...</span>
+                </div>
+            </div>
+        );
     }
 
     return (
         <div className="dashboard-container">
             {/* Header */}
             <div className="dashboard-header">
-                <div>
+                <div className="dashboard-header-text">
                     <h1>Dashboard</h1>
                     <p>Overview of your content performance</p>
                 </div>
-                <Link to="/dashboard/upload">
-                    <button className="btn-primary-dash">
-                        <Plus size={18} />
-                        Upload New Video
-                    </button>
-                </Link>
-            </div>
-
-            {/* Stats Grid */}
-            <div className="stats-grid">
-                <StatCard
-                    label="Total Videos"
-                    value={stats.total}
-                    icon={<Video size={20} />}
-                />
-                <StatCard
-                    label="Posted"
-                    value={stats.posted}
-                    icon={<CheckCircle2 size={20} color="var(--success)" />}
-                />
-                <StatCard
-                    label="Scheduled"
-                    value={stats.scheduled}
-                    icon={<Calendar size={20} color="var(--warning)" />}
-                />
-                <StatCard
-                    label="Action Needed"
-                    value={stats.manual}
-                    icon={<AlertCircle size={20} color="var(--error)" />}
-                />
-            </div>
-
-            <div className="dashboard-main">
-                {/* Main Content: Recent Videos */}
-                <div className="dashboard-section">
-                    <div className="section-header">
-                        <div className="section-title">Recent Videos</div>
-                        <div className="filter-group">
-                            {['ALL', 'POSTED', 'SCHEDULED', 'MANUAL_REQUIRED'].map((f) => (
-                                <button
-                                    key={f}
-                                    className={`filter-btn ${filter === f ? 'active' : ''}`}
-                                    onClick={() => setFilter(f)}
-                                >
-                                    {f === 'MANUAL_REQUIRED' ? 'Action' : f.charAt(0) + f.slice(1).toLowerCase()}
-                                </button>
-                            ))}
-                        </div>
+                <div className="dashboard-header-actions">
+                    {/* Account Selector */}
+                    <div className="account-selector-wrapper">
+                        <button
+                            className="account-selector-btn"
+                            onClick={() => setDropdownOpen(!dropdownOpen)}
+                        >
+                            {selectedOption.platform && getPlatformIcon(selectedOption.platform, 16)}
+                            <span>{selectedOption.label}</span>
+                            <ChevronDown size={14} className={`selector-chevron ${dropdownOpen ? 'open' : ''}`} />
+                        </button>
+                        {dropdownOpen && (
+                            <>
+                                <div className="selector-backdrop" onClick={() => setDropdownOpen(false)} />
+                                <div className="account-selector-dropdown">
+                                    {accountOptions.map(opt => (
+                                        <button
+                                            key={opt.id}
+                                            className={`selector-option ${selectedAccountId === opt.id ? 'active' : ''}`}
+                                            onClick={() => {
+                                                setSelectedAccountId(opt.id);
+                                                setDropdownOpen(false);
+                                            }}
+                                        >
+                                            {opt.platform && getPlatformIcon(opt.platform, 14)}
+                                            <span>{opt.label}</span>
+                                            {selectedAccountId === opt.id && <CheckCircle2 size={14} className="check-icon" />}
+                                        </button>
+                                    ))}
+                                </div>
+                            </>
+                        )}
                     </div>
 
-                    <div className="video-list">
-                        {filteredVideos.length === 0 ? (
-                            <div className="empty-state">
-                                <div className="empty-icon-circle">
-                                    <Video size={32} />
-                                </div>
-                                <h3 className="empty-title" style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-main)' }}>No videos found</h3>
-                                <p style={{ marginBottom: '1.5rem', color: 'var(--text-muted)' }}>
-                                    {filter === 'ALL'
-                                        ? "You haven't uploaded any videos yet."
-                                        : "No videos match this filter."}
-                                </p>
-                                {filter === 'ALL' && (
-                                    <Link to="/dashboard/upload">
-                                        <button className="btn-primary-dash" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
-                                            Create First Post
-                                        </button>
-                                    </Link>
-                                )}
-                            </div>
-                        ) : (
-                            filteredVideos.map(video => (
-                                <div key={video.id} className="video-item">
-                                    <img src={video.thumbnail || 'https://via.placeholder.com/150'} alt="" className="video-thumb" />
+                    <Link to="/dashboard/upload">
+                        <button className="btn-primary-dash">
+                            <Plus size={18} />
+                            Upload Video
+                        </button>
+                    </Link>
+                </div>
+            </div>
 
-                                    <div className="video-info">
-                                        <div className="video-title">{video.caption || 'Untitled Video'}</div>
-                                        <div className="video-meta">
-                                            {formatDate(video.createdAt)}
-                                        </div>
-                                    </div>
-
-                                    <div className="platform-icons">
-                                        {video.platforms.map(p => (
-                                            <div key={p} title={p}>
-                                                {getPlatformIcon(p)}
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <div>
-                                        <StatusBadge status={video.status} />
-                                    </div>
-
-                                    <div className="item-actions">
-                                        <button className="icon-btn" title="Edit">
-                                            <Edit2 size={16} />
-                                        </button>
-                                        <button className="icon-btn" title="Delete" onClick={(e) => handleDelete(e, video.id)}>
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </div>
-                                </div>
-                            ))
-                        )}
+            {/* Analytics Summary Cards */}
+            <div className="analytics-cards-grid">
+                <div className="analytics-card">
+                    <div className="analytics-card-header">
+                        <span className="analytics-card-label">Total Subscribers</span>
+                        <div className="analytics-card-icon subscribers">
+                            <Users size={18} />
+                        </div>
+                    </div>
+                    <div className="analytics-card-value">
+                        {insightsLoading ? <div className="value-shimmer" /> : formatNumber(analytics.subscribers)}
+                    </div>
+                    <div className="analytics-card-trend positive">
+                        <TrendingUp size={12} /> +12.5% from last month
                     </div>
                 </div>
 
-                {/* Sidebar Widgets */}
-                <aside className="sidebar-section">
-                    {/* Status Snapshot */}
-                    <div className="widget-card">
-                        <div className="widget-title">
-                            Connected Accounts
-                            <Link to="/dashboard/accounts" style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--primary)', textDecoration: 'none' }}>MANAGE</Link>
-                        </div>
-                        <div className="account-list">
-                            {['youtube', 'facebook', 'linkedin', 'instagram', 'tiktok'].map(platformId => {
-                                const acc = accounts.find(a => a.id === platformId);
-                                const isConnected = acc?.connected;
-                                return (
-                                    <div key={platformId} className="account-row">
-                                        <div className="account-info">
-                                            {getPlatformIcon(platformId)}
-                                            <span style={{ textTransform: 'capitalize' }}>{platformId}</span>
-                                        </div>
-                                        <div className={`status-dot ${isConnected ? 'dot-on' : 'dot-off'}`} />
-                                    </div>
-                                );
-                            })}
+                <div className="analytics-card">
+                    <div className="analytics-card-header">
+                        <span className="analytics-card-label">Total Views</span>
+                        <div className="analytics-card-icon views">
+                            <Eye size={18} />
                         </div>
                     </div>
+                    <div className="analytics-card-value">
+                        {insightsLoading ? <div className="value-shimmer" /> : formatNumber(analytics.views)}
+                    </div>
+                    <div className="analytics-card-trend positive">
+                        <TrendingUp size={12} /> +8.3% from last month
+                    </div>
+                </div>
 
-                    {/* AI Tip */}
-                    <div className="widget-card ai-tip">
-                        <div className="widget-title">
-                            <span>AI Insight</span>
-                            <Sparkles size={14} color="var(--primary)" />
-                        </div>
-                        <div className="ai-tip-text">
-                            Your tech review videos get <strong>2.5x more engagement</strong> on LinkedIn when posted on Tuesdays at 10 AM.
+                <div className="analytics-card">
+                    <div className="analytics-card-header">
+                        <span className="analytics-card-label">Total Videos</span>
+                        <div className="analytics-card-icon videos">
+                            <Film size={18} />
                         </div>
                     </div>
-                </aside>
+                    <div className="analytics-card-value">
+                        {insightsLoading ? <div className="value-shimmer" /> : formatNumber(analytics.videos)}
+                    </div>
+                    <div className="analytics-card-trend neutral">
+                        <BarChart3 size={12} /> {recentUploads.length} recent uploads
+                    </div>
+                </div>
+
+                <div className="analytics-card">
+                    <div className="analytics-card-header">
+                        <span className="analytics-card-label">Connected Accounts</span>
+                        <div className="analytics-card-icon accounts">
+                            <Link2 size={18} />
+                        </div>
+                    </div>
+                    <div className="analytics-card-value">{analytics.connectedAccounts}</div>
+                    <div className="analytics-card-platforms">
+                        {['youtube', 'instagram', 'linkedin', 'facebook'].map(p => {
+                            const count = accounts.filter(a => a.platform === p).length;
+                            return count > 0 ? (
+                                <span key={p} className="platform-mini-badge" title={`${count} ${p} account(s)`}>
+                                    {getPlatformIcon(p, 12)}
+                                </span>
+                            ) : null;
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {/* Charts Section */}
+            <div className="charts-grid">
+                {/* Views Over Time */}
+                <div className="chart-card">
+                    <div className="chart-card-header">
+                        <div className="chart-card-title">
+                            <Eye size={16} />
+                            <span>Views Over Time</span>
+                        </div>
+                        <span className="chart-card-period">Last 30 days</span>
+                    </div>
+                    <div className="chart-container">
+                        <ResponsiveContainer width="100%" height={240}>
+                            <AreaChart data={viewsData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="viewsGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#5E6AD2" stopOpacity={0.3} />
+                                        <stop offset="100%" stopColor="#5E6AD2" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
+                                <XAxis dataKey="date" tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
+                                <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
+                                <Tooltip content={<CustomTooltip />} />
+                                <Area type="monotone" dataKey="views" name="Views" stroke="#5E6AD2" strokeWidth={2} fill="url(#viewsGradient)" />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+
+                {/* Subscriber Growth */}
+                <div className="chart-card">
+                    <div className="chart-card-header">
+                        <div className="chart-card-title">
+                            <Users size={16} />
+                            <span>Subscriber Growth</span>
+                        </div>
+                        <span className="chart-card-period">Last 30 days</span>
+                    </div>
+                    <div className="chart-container">
+                        <ResponsiveContainer width="100%" height={240}>
+                            <AreaChart data={subscriberData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="subsGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#33C689" stopOpacity={0.3} />
+                                        <stop offset="100%" stopColor="#33C689" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
+                                <XAxis dataKey="date" tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
+                                <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
+                                <Tooltip content={<CustomTooltip />} />
+                                <Area type="monotone" dataKey="subscribers" name="Subscribers" stroke="#33C689" strokeWidth={2} fill="url(#subsGradient)" />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+
+                {/* Platform Performance */}
+                <div className="chart-card chart-card-full">
+                    <div className="chart-card-header">
+                        <div className="chart-card-title">
+                            <BarChart3 size={16} />
+                            <span>Platform Performance</span>
+                        </div>
+                        <span className="chart-card-period">Comparison</span>
+                    </div>
+                    <div className="chart-container">
+                        <ResponsiveContainer width="100%" height={240}>
+                            <BarChart data={platformPerformanceData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
+                                <XAxis dataKey="platform" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
+                                <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
+                                <Tooltip content={<CustomTooltip />} />
+                                <Bar dataKey="views" name="Views" fill="#5E6AD2" radius={[6, 6, 0, 0]} barSize={42} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+            </div>
+
+            {/* Recent Uploads Table */}
+            <div className="uploads-section">
+                <div className="uploads-section-header">
+                    <div className="uploads-section-title">
+                        <Film size={18} />
+                        <span>Recent Uploads</span>
+                    </div>
+                    <Link to="/dashboard/posts" className="uploads-see-all">
+                        View All <ArrowRight size={14} />
+                    </Link>
+                </div>
+
+                {uploadsLoading ? (
+                    <div className="uploads-table-loading">
+                        {[1, 2, 3].map(i => (
+                            <div key={i} className="upload-row-shimmer" />
+                        ))}
+                    </div>
+                ) : filteredUploads.length === 0 ? (
+                    <div className="uploads-empty">
+                        <div className="uploads-empty-icon"><Video size={28} /></div>
+                        <p>No uploads yet</p>
+                        <Link to="/dashboard/upload">
+                            <button className="btn-primary-dash" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
+                                Upload Your First Video
+                            </button>
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="uploads-table-wrapper">
+                        <table className="uploads-table">
+                            <thead>
+                                <tr>
+                                    <th className="th-thumb">Thumbnail</th>
+                                    <th>Title</th>
+                                    <th>Platform</th>
+                                    <th>Account</th>
+                                    <th>Upload Date</th>
+                                    <th>Status</th>
+                                    <th className="th-actions">Link</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredUploads.map(upload => {
+                                    const uploadAccount = accounts.find(a => a.id === upload.account_id);
+                                    return (
+                                        <tr key={upload.id}>
+                                            <td>
+                                                <div className="table-thumb">
+                                                    {upload.thumbnail_url ? (
+                                                        <img src={upload.thumbnail_url} alt="" />
+                                                    ) : (
+                                                        <div className="table-thumb-placeholder"><Video size={14} /></div>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div className="table-title">{upload.title || 'Untitled'}</div>
+                                            </td>
+                                            <td>
+                                                <div className="table-platform">
+                                                    {getPlatformIcon(upload.platform, 14)}
+                                                    <span>{upload.platform ? upload.platform.charAt(0).toUpperCase() + upload.platform.slice(1) : '—'}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className="table-account">
+                                                    {uploadAccount?.account_name || uploadAccount?.channel_name || '—'}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span className="table-date">
+                                                    {formatRelativeDate(upload.published_at || upload.created_at)}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span className={`table-status-badge ${upload.status || 'published'}`}>
+                                                    {upload.status === 'published' && <CheckCircle2 size={10} />}
+                                                    {upload.status === 'scheduled' && <Clock size={10} />}
+                                                    {upload.status === 'failed' && <AlertCircle size={10} />}
+                                                    {upload.status || 'Published'}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="table-actions">
+                                                    {upload.video_url && (
+                                                        <a href={upload.video_url} target="_blank" rel="noopener noreferrer" className="table-link-btn" title="Open">
+                                                            <ExternalLink size={14} />
+                                                        </a>
+                                                    )}
+                                                    <button className="table-delete-btn" onClick={(e) => handleDeleteUpload(e, upload.id)} title="Remove">
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            {/* Connected Accounts Sidebar (bottom row on dashboard) */}
+            <div className="dashboard-bottom-row">
+                <div className="widget-card">
+                    <div className="widget-title">
+                        Connected Accounts
+                        <Link to="/dashboard/accounts" style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--primary)', textDecoration: 'none' }}>MANAGE</Link>
+                    </div>
+                    <div className="account-list">
+                        {['youtube', 'instagram', 'linkedin', 'facebook'].map(platformId => {
+                            const platformAccts = accounts.filter(a => a.platform === platformId);
+                            const isConnected = platformAccts.length > 0;
+                            return (
+                                <div key={platformId} className="account-row">
+                                    <div className="account-info">
+                                        {getPlatformIcon(platformId)}
+                                        <span style={{ textTransform: 'capitalize' }}>{platformId}</span>
+                                        {platformAccts.length > 1 && (
+                                            <span className="account-count-badge">{platformAccts.length}</span>
+                                        )}
+                                    </div>
+                                    <div className={`status-dot ${isConnected ? 'dot-on' : 'dot-off'}`} />
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
             </div>
         </div>
-    );
-};
-
-const StatCard = ({ label, value, icon }) => (
-    <div className="stat-card">
-        <div className="stat-header">
-            <span className="stat-label">{label}</span>
-            <div className="stat-icon">{icon}</div>
-        </div>
-        <div className="stat-value">{value}</div>
-    </div>
-);
-
-const StatusBadge = ({ status }) => {
-    const config = {
-        'POSTED': { icon: CheckCircle2, label: 'Posted', class: 'badge-posted' },
-        'SCHEDULED': { icon: Calendar, label: 'Scheduled', class: 'badge-scheduled' },
-        'MANUAL_REQUIRED': { icon: AlertCircle, label: 'Manual Action', class: 'badge-action' },
-        'DRAFT': { icon: Edit2, label: 'Draft', class: 'badge-draft' }
-    };
-
-    const conf = config[status] || { icon: MoreHorizontal, label: status, class: '' };
-    const StatusIcon = conf.icon;
-
-    return (
-        <span className={`badge ${conf.class}`}>
-            <StatusIcon size={12} />
-            {conf.label}
-        </span>
     );
 };
 

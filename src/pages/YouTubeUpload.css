@@ -1,0 +1,752 @@
+/* ==============================
+   YouTube Upload — Premium Dark UI
+   Matches existing dashboard design system
+   ============================== */
+
+.yt-upload-wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+    animation: ytFadeIn 0.4s ease-out;
+}
+
+@keyframes ytFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Header ── */
+.yt-upload-header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    padding-top: 1rem;
+}
+
+.yt-upload-header-icon {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 1.25rem;
+    background: rgba(255, 0, 0, 0.08);
+    border: 1px solid rgba(255, 0, 0, 0.15);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.yt-upload-header h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+    margin-bottom: 0.4rem;
+}
+
+.yt-upload-header p {
+    color: var(--text-muted);
+    font-size: 1rem;
+}
+
+.yt-upload-loading {
+    text-align: center;
+    padding: 4rem;
+    color: var(--text-muted);
+}
+
+/* ── Not Connected State ── */
+.yt-upload-not-connected {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    padding: 4rem 2rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.yt-nc-icon-ring {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(255, 0, 0, 0.06);
+    border: 1px solid rgba(255, 0, 0, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+}
+
+.yt-upload-not-connected h3 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin: 0;
+}
+
+.yt-upload-not-connected p {
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    max-width: 400px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.btn-connect-yt {
+    background: #FF0000;
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    box-shadow: 0 2px 8px rgba(255, 0, 0, 0.2);
+}
+
+.btn-connect-yt:hover {
+    background: #CC0000;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(255, 0, 0, 0.3);
+}
+
+/* ── Drop Zone ── */
+.yt-drop-zone {
+    background: var(--bg-surface);
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-xl);
+    padding: 4rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--transition-smooth);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    position: relative;
+}
+
+.yt-drop-zone:hover {
+    border-color: rgba(255, 0, 0, 0.3);
+    background: var(--bg-surface-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.yt-drop-icon {
+    width: 72px;
+    height: 72px;
+    background: var(--bg-app);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    transition: all var(--transition-fast);
+}
+
+.yt-drop-zone:hover .yt-drop-icon {
+    color: #FF4444;
+    border-color: rgba(255, 0, 0, 0.25);
+    background: rgba(255, 0, 0, 0.06);
+}
+
+.yt-drop-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 0.5rem;
+}
+
+.yt-drop-subtitle {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+/* ── File Preview Card ── */
+.yt-file-preview {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+    animation: ytSlideUp 0.3s ease-out;
+}
+
+@keyframes ytSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.yt-file-thumb {
+    width: 52px;
+    height: 52px;
+    background: rgba(255, 0, 0, 0.08);
+    border: 1px solid rgba(255, 0, 0, 0.12);
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #FF4444;
+    flex-shrink: 0;
+}
+
+.yt-file-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.yt-file-name {
+    font-weight: 600;
+    color: var(--text-main);
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.yt-file-size {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    margin-top: 2px;
+}
+
+.yt-file-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.btn-text-yt {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.btn-text-yt:hover {
+    color: var(--text-main);
+    background: var(--bg-surface-hover);
+}
+
+.btn-text-yt.danger:hover {
+    color: var(--error);
+    background: rgba(239, 68, 68, 0.08);
+}
+
+/* ── Form ── */
+.yt-form {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    animation: ytFadeIn 0.4s ease-out 0.1s backwards;
+}
+
+.yt-form-group {
+    position: relative;
+}
+
+.yt-form-label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.yt-form-label .required {
+    color: #FF4444;
+}
+
+.yt-form-input {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: 0.95rem;
+    transition: all var(--transition-fast);
+}
+
+.yt-form-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.yt-form-textarea {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    padding: 1rem;
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: 0.95rem;
+    resize: vertical;
+    min-height: 100px;
+    line-height: 1.6;
+    transition: all var(--transition-fast);
+}
+
+.yt-form-textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.yt-char-count {
+    position: absolute;
+    bottom: 0.6rem;
+    right: 0.8rem;
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    pointer-events: none;
+}
+
+.yt-form-hint {
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--text-faint);
+}
+
+/* ── Privacy Grid ── */
+.yt-privacy-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+}
+
+@media (max-width: 600px) {
+    .yt-privacy-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.yt-privacy-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.yt-privacy-card:hover {
+    border-color: var(--border-hover);
+    background: var(--bg-surface-hover);
+}
+
+.yt-privacy-card.selected {
+    border-color: var(--primary);
+    background: rgba(94, 106, 210, 0.06);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.yt-privacy-icon {
+    color: var(--text-muted);
+    transition: color var(--transition-fast);
+}
+
+.yt-privacy-card.selected .yt-privacy-icon {
+    color: var(--primary);
+}
+
+.yt-privacy-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.yt-privacy-desc {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.3;
+}
+
+/* ── Action Bar ── */
+.yt-action-bar {
+    margin-top: 0.5rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    align-items: center;
+}
+
+.btn-cancel-yt {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-md);
+    font-weight: 500;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.btn-cancel-yt:hover {
+    color: var(--text-main);
+    border-color: var(--border-hover);
+    background: var(--bg-surface-hover);
+}
+
+.btn-upload-yt {
+    background: #FF0000;
+    color: white;
+    border: none;
+    padding: 0.8rem 2rem;
+    border-radius: 99px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(255, 0, 0, 0.25);
+    transition: all var(--transition-smooth);
+}
+
+.btn-upload-yt:hover {
+    background: #E60000;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(255, 0, 0, 0.35);
+}
+
+.btn-upload-yt:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* ── Upload Progress ── */
+.yt-upload-progress-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    padding: 3rem 2.5rem;
+    text-align: center;
+    animation: ytFadeIn 0.3s ease-out;
+}
+
+.yt-progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 0.75rem;
+}
+
+.yt-progress-file-name {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.yt-progress-bar-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.yt-progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #FF0000, #FF4444);
+    border-radius: var(--radius-full);
+    transition: width 0.3s ease;
+    position: relative;
+}
+
+.yt-progress-bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.2) 50%,
+        transparent 100%
+    );
+    animation: ytShine 1.5s ease-in-out infinite;
+}
+
+@keyframes ytShine {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+}
+
+.yt-progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 2rem;
+}
+
+.yt-progress-info span:first-child {
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.btn-cancel-upload {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    padding: 0.6rem 1.5rem;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.btn-cancel-upload:hover {
+    color: var(--error);
+    border-color: rgba(239, 68, 68, 0.3);
+    background: rgba(239, 68, 68, 0.05);
+}
+
+/* ── Success State ── */
+.yt-success-card {
+    background: var(--bg-surface);
+    border: 1px solid rgba(51, 198, 137, 0.2);
+    border-radius: var(--radius-xl);
+    padding: 4rem 2.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    animation: ytFadeIn 0.4s ease-out;
+}
+
+.yt-success-icon-ring {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgba(51, 198, 137, 0.1);
+    border: 1px solid rgba(51, 198, 137, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--success);
+    margin-bottom: 0.5rem;
+}
+
+.yt-success-card h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0;
+}
+
+.yt-success-title {
+    font-size: 1rem;
+    color: var(--text-muted);
+    margin: 0;
+}
+
+.yt-video-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    background: rgba(255, 0, 0, 0.08);
+    border: 1px solid rgba(255, 0, 0, 0.15);
+    border-radius: var(--radius-md);
+    color: #FF6666;
+    font-size: 0.85rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all var(--transition-fast);
+    word-break: break-all;
+}
+
+.yt-video-link:hover {
+    background: rgba(255, 0, 0, 0.14);
+    border-color: rgba(255, 0, 0, 0.3);
+    color: #FF4444;
+}
+
+.yt-success-meta {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+.yt-privacy-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 99px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.yt-privacy-badge.public {
+    background: rgba(51, 198, 137, 0.1);
+    color: var(--success);
+    border: 1px solid rgba(51, 198, 137, 0.2);
+}
+
+.yt-privacy-badge.unlisted {
+    background: rgba(245, 158, 11, 0.1);
+    color: var(--warning);
+    border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.yt-privacy-badge.private {
+    background: rgba(148, 163, 184, 0.1);
+    color: var(--text-muted);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.btn-upload-another {
+    background: var(--bg-surface-hover);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 0.7rem 1.5rem;
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    margin-top: 0.5rem;
+}
+
+.btn-upload-another:hover {
+    background: var(--bg-surface-active);
+    border-color: var(--border-hover);
+}
+
+/* ── Error State ── */
+.yt-error-card {
+    background: var(--bg-surface);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: var(--radius-xl);
+    padding: 4rem 2.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    animation: ytFadeIn 0.4s ease-out;
+}
+
+.yt-error-icon-ring {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--error);
+    margin-bottom: 0.5rem;
+}
+
+.yt-error-card h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0;
+}
+
+.yt-error-message {
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    max-width: 400px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.yt-error-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+    .yt-upload-wrapper {
+        padding: 0 0.5rem;
+    }
+
+    .yt-file-preview {
+        flex-wrap: wrap;
+    }
+
+    .yt-action-bar {
+        flex-direction: column;
+    }
+
+    .btn-upload-yt {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .btn-cancel-yt {
+        width: 100%;
+        text-align: center;
+    }
+
+    .yt-upload-progress-card {
+        padding: 2rem 1.5rem;
+    }
+
+    .yt-success-card,
+    .yt-error-card {
+        padding: 3rem 1.5rem;
+    }
+}

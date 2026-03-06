@@ -1,31 +1,28 @@
 import React, { useState } from 'react';
 import { API_BASE_URL } from '../config';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../components/Button';
-import { Input } from '../components/Input';
 import './Auth.css';
 
 import { useAuth } from '../context/AuthContext';
 
 const Signup = () => {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { signup } = useAuth();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+    const [error, setError] = useState(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
-        // Simulate API call
-        console.log(`Making request to: ${API_BASE_URL}/api/auth/signup`);
+        setError(null);
 
         try {
-            // In a real app, we would call signup API here
-            // Then log the user in
-            await login(formData.email, formData.password);
+            await signup(formData.email, formData.password, formData.name);
             navigate('/dashboard');
         } catch (error) {
             console.error('Signup failed:', error);
+            setError(error.message || 'Failed to create account');
         } finally {
             setLoading(false);
         }
@@ -53,6 +50,20 @@ const Signup = () => {
                         <h2>Create an account</h2>
                         <p>Get started with a 14-day free trial</p>
                     </div>
+
+                    {error && (
+                        <div style={{
+                            padding: '10px',
+                            background: 'rgba(239, 68, 68, 0.1)',
+                            border: '1px solid rgba(239, 68, 68, 0.2)',
+                            color: '#EF4444',
+                            borderRadius: '6px',
+                            marginBottom: '1rem',
+                            fontSize: '0.9rem'
+                        }}>
+                            {error}
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit}>
                         <div className="form-group">

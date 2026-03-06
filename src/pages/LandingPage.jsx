@@ -90,7 +90,7 @@ const LandingPage = () => {
                     <ScrollReveal delay={200}>
                         <p className="hero-subtitle">
                             The intelligent platform for creators to distribute video content across YouTube,
-                            TikTok, and Instagram in seconds. No more manual uploading.
+                            Instagram, and LinkedIn in seconds. No more manual uploading.
                         </p>
                     </ScrollReveal>
 
@@ -134,7 +134,7 @@ const LandingPage = () => {
                             <div className="platform-grid">
                                 <div className="platform-item"><Youtube size={20} /> <span>YouTube</span> <CheckCircle2 size={14} className="success-icon" /></div>
                                 <div className="platform-item"><Instagram size={20} /> <span>Instagram</span> <div className="spinner-icon"></div></div>
-                                <div className="platform-item"><span style={{ fontWeight: 800, fontSize: '14px' }}>Tk</span> <span>TikTok</span> <div className="spinner-icon"></div></div>
+                                <div className="platform-item"><Linkedin size={20} /> <span>LinkedIn</span> <div className="spinner-icon"></div></div>
                             </div>
                         </div>
                     </div>
@@ -149,7 +149,7 @@ const LandingPage = () => {
                     <div className="logo-item"><Facebook size={24} /> Facebook</div>
                     <div className="logo-item"><Linkedin size={24} /> LinkedIn</div>
                     <div className="logo-item"><Instagram size={24} /> Instagram</div>
-                    <div className="logo-item">TikTok</div>
+
                 </div>
             </div>
 
@@ -166,7 +166,7 @@ const LandingPage = () => {
                     <ScrollReveal delay={100} className="feature-card glass-panel">
                         <div className="icon-box"><UploadIcon size={24} /></div>
                         <h3>Smart Upload</h3>
-                        <p>Drag & drop your video. We automatically optimize formats for Shorts, Reels, and TikToks.</p>
+                        <p>Drag & drop your video. We automatically optimize formats for Shorts and Reels.</p>
                     </ScrollReveal>
 
                     <ScrollReveal delay={200} className="feature-card glass-panel">
