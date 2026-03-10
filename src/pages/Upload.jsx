@@ -40,15 +40,15 @@ const Upload = () => {
     const [tags, setTags] = useState('');
     const [privacyStatus, setPrivacyStatus] = useState('private');
     const [selectedPlatforms, setSelectedPlatforms] = useState({});
-    const [selectedAccountsMap, setSelectedAccountsMap] = useState({}); // { platformId: accountId }
+    const [selectedAccountsMap, setSelectedAccountsMap] = useState({}); // { platformId: accountId } — for non-YT platforms
+    const [selectedYouTubeAccounts, setSelectedYouTubeAccounts] = useState([]); // Array of account IDs for multi-channel YT
     const [accountDropdownOpen, setAccountDropdownOpen] = useState(null); // platformId or null
     const [publishMode, setPublishMode] = useState('now'); // 'now' | 'schedule'
     const [scheduleDate, setScheduleDate] = useState('');
     const [scheduleTime, setScheduleTime] = useState('');
 
-    // Publishing results per-platform
+    // Publishing results — keyed by "platformId" for non-YT, "youtube_<accountId>" for YT
     const [platformStatuses, setPlatformStatuses] = useState({});
-    // { youtube: { status: 'uploading'|'success'|'failed', progress: 0-100, url, error, videoId } }
 
     // Load connected accounts on mount
     useEffect(() => {
@@ -204,6 +204,7 @@ const Upload = () => {
         setPrivacyStatus('private');
         setSelectedPlatforms({});
         setSelectedAccountsMap({});
+        setSelectedYouTubeAccounts([]);
         setAccountDropdownOpen(null);
         setPublishMode('now');
         setScheduleDate('');
@@ -213,13 +214,39 @@ const Upload = () => {
 
     const togglePlatform = (id) => {
         setSelectedPlatforms(prev => ({ ...prev, [id]: !prev[id] }));
-        // Auto-select first account when toggling on
         if (!selectedPlatforms[id]) {
-            const accts = getAccountsForPlatform(id);
-            if (accts.length > 0 && !selectedAccountsMap[id]) {
-                setSelectedAccountsMap(prev => ({ ...prev, [id]: accts[0].id }));
+            if (id === 'youtube') {
+                // Auto-select ALL YouTube accounts when toggling YouTube on
+                const ytAccts = getAccountsForPlatform('youtube');
+                setSelectedYouTubeAccounts(ytAccts.map(a => a.id));
+            } else {
+                // For non-YT platforms, auto-select first account
+                const accts = getAccountsForPlatform(id);
+                if (accts.length > 0 && !selectedAccountsMap[id]) {
+                    setSelectedAccountsMap(prev => ({ ...prev, [id]: accts[0].id }));
+                }
             }
+        } else if (id === 'youtube') {
+            // Toggling YouTube off — clear selected YouTube accounts
+            setSelectedYouTubeAccounts([]);
         }
+    };
+
+    const toggleYouTubeAccount = (accountId) => {
+        setSelectedYouTubeAccounts(prev => {
+            if (prev.includes(accountId)) {
+                const next = prev.filter(id => id !== accountId);
+                // If no YT accounts remain selected, deselect the YouTube platform
+                if (next.length === 0) {
+                    setSelectedPlatforms(p => ({ ...p, youtube: false }));
+                }
+                return next;
+            } else {
+                // Ensure YouTube platform is selected
+                setSelectedPlatforms(p => ({ ...p, youtube: true }));
+                return [...prev, accountId];
+            }
+        });
     };
 
     // ---- Publishing Logic ----
@@ -231,6 +258,10 @@ const Upload = () => {
         const selected = getSelectedPlatformIds();
         if (selected.length === 0) {
             showToast('Please select at least one platform', 'error');
+            return;
+        }
+        if (selected.includes('youtube') && selectedYouTubeAccounts.length === 0) {
+            showToast('Please select at least one YouTube channel', 'error');
             return;
         }
         if (!title.trim()) {
@@ -246,8 +277,9 @@ const Upload = () => {
             return;
         }
 
-        // Check all selected platforms are connected
-        const disconnected = selected.filter(id => !isConnected(id));
+        // Check all selected non-YT platforms are connected
+        const nonYtSelected = selected.filter(id => id !== 'youtube');
+        const disconnected = nonYtSelected.filter(id => !isConnected(id));
         if (disconnected.length > 0) {
             showToast(`Connect your ${disconnected.join(', ')} account(s) first`, 'error');
             return;
@@ -255,25 +287,96 @@ const Upload = () => {
 
         setViewState('PUBLISHING');
 
-        // Initialize all statuses to 'uploading' with 0 progress
+        // Build initial statuses — one per YouTube account, one per other platform
         const initialStatuses = {};
-        selected.forEach(id => { initialStatuses[id] = { status: 'uploading', progress: 0 }; });
+        if (selected.includes('youtube')) {
+            selectedYouTubeAccounts.forEach(accId => {
+                initialStatuses[`youtube_${accId}`] = { status: 'uploading', progress: 0 };
+            });
+        }
+        nonYtSelected.forEach(id => {
+            initialStatuses[id] = { status: 'uploading', progress: 0 };
+        });
         setPlatformStatuses(initialStatuses);
 
         const tagArray = tags.split(',').map(t => t.trim()).filter(t => t.length > 0);
 
-        // Upload to all selected platforms in parallel
-        // Each platform function saves its own post record on success
-        const publishPromises = selected.map(platformId =>
-            publishToPlatform(platformId, tagArray)
-        );
+        // Build all publish promises
+        const publishPromises = [];
+
+        // YouTube — one upload per selected account
+        if (selected.includes('youtube')) {
+            selectedYouTubeAccounts.forEach(accId => {
+                const account = connectedAccounts.find(a => a.id === accId);
+                if (account) {
+                    publishPromises.push(
+                        uploadToYouTube(account.access_token, tagArray, accId, false, `youtube_${accId}`)
+                            .catch(error => {
+                                console.error(`YouTube upload error (${accId}):`, error);
+                                setPlatformStatuses(prev => ({
+                                    ...prev,
+                                    [`youtube_${accId}`]: { status: 'failed', error: error.message, progress: 0 }
+                                }));
+                            })
+                    );
+                }
+            });
+        }
+
+        // Other platforms — single upload each
+        if (nonYtSelected.length > 0) {
+            // They require a public URL, so we must upload to Supabase storage first
+            const fbIgPlatforms = nonYtSelected.filter(id => ['facebook', 'instagram', 'linkedin'].includes(id));
+            if (fbIgPlatforms.length > 0) {
+                // Determine shared public URL
+                const storageUploadPromise = (async () => {
+                    try {
+                        const fileExt = file.name.split('.').pop();
+                        const fileName = `${user.id}_${Date.now()}.${fileExt}`;
+
+                        const { data, error } = await supabase.storage
+                            .from('videos')
+                            .upload(fileName, file);
+
+                        if (error) throw error;
+
+                        const { data: urlData } = supabase.storage
+                            .from('videos')
+                            .getPublicUrl(fileName);
+
+                        return urlData.publicUrl;
+                    } catch (error) {
+                        console.error('Storage upload error:', error);
+                        throw new Error('Failed to upload to cloud storage. Ensure "videos" bucket exists and is public.');
+                    }
+                })();
+
+                nonYtSelected.forEach(platformId => {
+                    publishPromises.push(
+                        storageUploadPromise
+                            .then(publicUrl => publishToPlatform(platformId, tagArray, publicUrl))
+                            .catch(error => {
+                                console.error(`${platformId} upload error:`, error);
+                                setPlatformStatuses(prev => ({
+                                    ...prev,
+                                    [platformId]: { status: 'failed', error: error.message, progress: 0 }
+                                }));
+                            })
+                    );
+                });
+            } else {
+                nonYtSelected.forEach(platformId => {
+                    publishPromises.push(publishToPlatform(platformId, tagArray, null));
+                });
+            }
+        }
 
         await Promise.allSettled(publishPromises);
 
         setViewState('RESULTS');
     };
 
-    const publishToPlatform = async (platformId, tagArray) => {
+    const publishToPlatform = async (platformId, tagArray, publicVideoUrl) => {
         const accessToken = getAccountToken(platformId);
         const accountId = getSelectedAccountId(platformId);
 
@@ -283,13 +386,13 @@ const Upload = () => {
                     await uploadToYouTube(accessToken, tagArray, accountId);
                     break;
                 case 'instagram':
-                    await uploadToInstagram(accessToken, accountId);
+                    await uploadToInstagram(accessToken, accountId, publicVideoUrl);
                     break;
                 case 'linkedin':
                     await uploadToLinkedIn(accessToken, accountId);
                     break;
                 case 'facebook':
-                    await uploadToFacebook(accessToken, accountId);
+                    await uploadToFacebook(accessToken, accountId, publicVideoUrl);
                     break;
                 default:
                     throw new Error('Unknown platform');
@@ -304,8 +407,11 @@ const Upload = () => {
     };
 
     // ---- YouTube Upload (Resumable Upload API v3) with progress + token refresh ----
-    const uploadToYouTube = async (accessToken, tagArray, accountId, isRetry = false) => {
+    // statusKey is used to track per-account progress, e.g. "youtube_<accountId>"
+    const uploadToYouTube = async (accessToken, tagArray, accountId, isRetry = false, statusKey = 'youtube') => {
         const effectivePrivacy = publishMode === 'schedule' ? 'private' : privacyStatus;
+        const account = connectedAccounts.find(a => a.id === accountId);
+        const channelName = getAccountDisplayName(account || {});
 
         const metadata = {
             snippet: {
@@ -344,15 +450,14 @@ const Upload = () => {
             if (initResponse.status === 401 && !isRetry) {
                 setPlatformStatuses(prev => ({
                     ...prev,
-                    youtube: { ...prev.youtube, status: 'uploading', progress: 0, message: 'Refreshing token...' }
+                    [statusKey]: { ...prev[statusKey], status: 'uploading', progress: 0, message: 'Refreshing token...' }
                 }));
 
                 try {
                     const newToken = await refreshYouTubeToken(accountId);
-                    // Retry with new token
-                    return await uploadToYouTube(newToken, tagArray, accountId, true);
+                    return await uploadToYouTube(newToken, tagArray, accountId, true, statusKey);
                 } catch (refreshErr) {
-                    throw new Error('Token expired. Please reconnect your YouTube account.');
+                    throw new Error(`Token expired for ${channelName}. Please reconnect.`);
                 }
             }
 
@@ -384,13 +489,12 @@ const Upload = () => {
             xhr.open('PUT', uploadUri, true);
             xhr.setRequestHeader('Content-Type', file.type);
 
-            // Real-time upload progress
             xhr.upload.onprogress = (event) => {
                 if (event.lengthComputable) {
                     const pct = Math.round((event.loaded / event.total) * 100);
                     setPlatformStatuses(prev => ({
                         ...prev,
-                        youtube: { ...prev.youtube, status: 'uploading', progress: pct, message: `Uploading... ${pct}%` }
+                        [statusKey]: { ...prev[statusKey], status: 'uploading', progress: pct, message: `Uploading to ${channelName}… ${pct}%` }
                     }));
                 }
             };
@@ -405,7 +509,6 @@ const Upload = () => {
                         reject(new Error('Failed to parse YouTube response'));
                     }
                 } else if (xhr.status === 401 && !isRetry) {
-                    // Token expired mid-upload — unlikely but handle it
                     reject(new Error('TOKEN_EXPIRED'));
                 } else {
                     reject(new Error(`YouTube upload failed (HTTP ${xhr.status})`));
@@ -430,13 +533,14 @@ const Upload = () => {
 
         setPlatformStatuses(prev => ({
             ...prev,
-            youtube: {
+            [statusKey]: {
                 status: 'success',
                 progress: 100,
                 url: videoUrl,
                 videoId,
                 message: 'Video uploaded successfully',
                 accountId,
+                channelName,
             }
         }));
 
@@ -449,31 +553,66 @@ const Upload = () => {
             status: publishMode === 'schedule' ? 'scheduled' : 'published',
         });
 
-        showToast('Video uploaded and saved to history.', 'success');
+        showToast(`Video uploaded to ${channelName} and saved to history.`, 'success');
         return videoId;
     };
 
     // ---- Instagram Upload (Graph API) ----
-    const uploadToInstagram = async (accessToken, accountId) => {
+    const uploadToInstagram = async (accessToken, accountId, publicVideoUrl) => {
         try {
+            setPlatformStatuses(prev => ({
+                ...prev,
+                instagram: { ...prev.instagram, status: 'uploading', progress: 30, message: `Creating video container...` }
+            }));
+
             // Step 1: Create media container
-            // POST https://graph.facebook.com/v18.0/{ig-user-id}/media
-            // ?media_type=REELS&video_url=<VIDEO_URL>&caption=<CAPTION>&access_token=<TOKEN>
+            const containerRes = await fetch(`https://graph.facebook.com/v19.0/${accountId}/media`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    access_token: accessToken,
+                    media_type: 'REELS',
+                    video_url: publicVideoUrl,
+                    caption: description || title
+                })
+            });
 
-            // Step 2: Publish the container
-            // POST https://graph.facebook.com/v18.0/{ig-user-id}/media_publish
-            // ?creation_id=<CONTAINER_ID>&access_token=<TOKEN>
-
-            // Simulate progress
-            for (let pct = 0; pct <= 100; pct += 20) {
-                await new Promise(r => setTimeout(r, 400));
-                setPlatformStatuses(prev => ({
-                    ...prev,
-                    instagram: { ...prev.instagram, status: 'uploading', progress: pct, message: `Uploading... ${pct}%` }
-                }));
+            const containerData = await containerRes.json();
+            if (!containerRes.ok) {
+                throw new Error(containerData.error?.message || 'Failed to create Instagram media container');
             }
 
-            const igUrl = 'https://www.instagram.com/reel/demo';
+            const creationId = containerData.id;
+
+            setPlatformStatuses(prev => ({
+                ...prev,
+                instagram: { ...prev.instagram, status: 'uploading', progress: 60, message: `Waiting for Instagram to process video...` }
+            }));
+
+            // Wait a few seconds for IG to process the video before publishing
+            await new Promise(r => setTimeout(r, 10000));
+
+            setPlatformStatuses(prev => ({
+                ...prev,
+                instagram: { ...prev.instagram, status: 'uploading', progress: 80, message: `Publishing video...` }
+            }));
+
+            // Step 2: Publish the container
+            const publishRes = await fetch(`https://graph.facebook.com/v19.0/${accountId}/media_publish`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    access_token: accessToken,
+                    creation_id: creationId
+                })
+            });
+
+            const publishData = await publishRes.json();
+            if (!publishRes.ok) {
+                throw new Error(publishData.error?.message || 'Failed to publish Instagram reel');
+            }
+
+            const igUrl = `https://www.instagram.com/reel/${publishData.id}`;
             setPlatformStatuses(prev => ({
                 ...prev,
                 instagram: { status: 'success', progress: 100, url: igUrl, accountId, message: 'Posted to Instagram' }
@@ -521,17 +660,29 @@ const Upload = () => {
     };
 
     // ---- Facebook Upload (Graph API) ----
-    const uploadToFacebook = async (accessToken, accountId) => {
+    const uploadToFacebook = async (accessToken, accountId, publicVideoUrl) => {
         try {
-            for (let pct = 0; pct <= 100; pct += 20) {
-                await new Promise(r => setTimeout(r, 440));
-                setPlatformStatuses(prev => ({
-                    ...prev,
-                    facebook: { ...prev.facebook, status: 'uploading', progress: pct, message: `Uploading... ${pct}%` }
-                }));
+            setPlatformStatuses(prev => ({
+                ...prev,
+                facebook: { ...prev.facebook, status: 'uploading', progress: 40, message: `Uploading to Facebook...` }
+            }));
+
+            const fbRes = await fetch(`https://graph.facebook.com/v19.0/${accountId}/videos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    access_token: accessToken,
+                    video_url: publicVideoUrl,
+                    description: `${title}\n\n${description}`
+                })
+            });
+
+            const fbData = await fbRes.json();
+            if (!fbRes.ok) {
+                throw new Error(fbData.error?.message || 'Failed to upload to Facebook');
             }
 
-            const fbUrl = 'https://www.facebook.com/watch/demo';
+            const fbUrl = `https://www.facebook.com/${accountId}/videos/${fbData.id}`;
             setPlatformStatuses(prev => ({
                 ...prev,
                 facebook: { status: 'success', progress: 100, url: fbUrl, accountId, message: 'Posted to Facebook' }
@@ -761,8 +912,9 @@ const Upload = () => {
                                     const connected = platformAccts.length > 0;
                                     const selected = !!selectedPlatforms[p.id];
                                     const Icon = p.icon;
+                                    const isYouTube = p.id === 'youtube';
                                     const hasMultiple = platformAccts.length > 1;
-                                    const selectedAcct = getSelectedAccountForPlatform(p.id);
+                                    const selectedAcct = !isYouTube ? getSelectedAccountForPlatform(p.id) : null;
 
                                     return (
                                         <div
@@ -782,13 +934,38 @@ const Upload = () => {
                                                     Connect account
                                                 </Link>
                                             )}
-                                            {connected && !hasMultiple && (
+
+                                            {/* YouTube: multi-select checkbox list */}
+                                            {connected && isYouTube && platformAccts.length >= 1 && (
+                                                <div className="yt-multi-select" onClick={(e) => e.stopPropagation()}>
+                                                    <div className="yt-channel-label">YouTube Channels</div>
+                                                    {platformAccts.map(acct => {
+                                                        const isChecked = selectedYouTubeAccounts.includes(acct.id);
+                                                        return (
+                                                            <label key={acct.id} className={`yt-channel-option ${isChecked ? 'checked' : ''}`}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={isChecked}
+                                                                    onChange={() => toggleYouTubeAccount(acct.id)}
+                                                                    className="yt-checkbox"
+                                                                />
+                                                                <User size={12} />
+                                                                <span>{getAccountDisplayName(acct)}</span>
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+
+                                            {/* Non-YouTube: single account (no dropdown needed for 1 acct) */}
+                                            {connected && !isYouTube && !hasMultiple && (
                                                 <div className="platform-connected-badge">
                                                     <div className="connected-dot" />
                                                     {getAccountDisplayName(platformAccts[0])}
                                                 </div>
                                             )}
-                                            {connected && hasMultiple && (
+                                            {/* Non-YouTube: single-select dropdown for multiple accounts */}
+                                            {connected && !isYouTube && hasMultiple && (
                                                 <div className="platform-account-selector" onClick={(e) => e.stopPropagation()}>
                                                     <button
                                                         className="platform-acct-trigger"
@@ -824,7 +1001,7 @@ const Upload = () => {
                                                     )}
                                                 </div>
                                             )}
-                                            {connected && hasMultiple && (
+                                            {connected && !isYouTube && hasMultiple && (
                                                 <div className="platform-multi-count">{platformAccts.length} accounts</div>
                                             )}
                                         </div>
@@ -883,7 +1060,7 @@ const Upload = () => {
                             <button
                                 className="btn-publish"
                                 onClick={handlePublish}
-                                disabled={!title.trim() || getSelectedPlatformIds().length === 0 || isPublishing}
+                                disabled={!title.trim() || getSelectedPlatformIds().length === 0 || viewState === 'PUBLISHING'}
                             >
                                 {publishMode === 'schedule' ? (
                                     <><Clock size={18} /> Schedule Post</>
@@ -902,25 +1079,35 @@ const Upload = () => {
                 <div className="publishing-card">
                     <div className="publishing-header">
                         <Loader2 size={24} className="animate-spin" />
-                        <h2>Publishing to {getSelectedPlatformIds().length} platform{getSelectedPlatformIds().length > 1 ? 's' : ''}...</h2>
+                        <h2>Publishing to {Object.keys(platformStatuses).length} destination{Object.keys(platformStatuses).length > 1 ? 's' : ''}...</h2>
                     </div>
                     <div className="publishing-file-name">{file?.name} · {(file?.size / (1024 * 1024)).toFixed(1)} MB</div>
 
                     <div className="platform-status-list">
-                        {getSelectedPlatformIds().map(id => {
-                            const platform = PLATFORMS.find(p => p.id === id);
-                            const status = platformStatuses[id];
-                            const Icon = platform.icon;
+                        {Object.entries(platformStatuses).map(([statusKey, status]) => {
+                            // statusKey is "youtube_<accountId>" or "instagram"/"linkedin"/"facebook"
+                            const isYt = statusKey.startsWith('youtube_');
+                            const platformId = isYt ? 'youtube' : statusKey;
+                            const platform = PLATFORMS.find(p => p.id === platformId);
+                            const Icon = platform?.icon || Youtube;
                             const progress = status?.progress || 0;
 
+                            // For YouTube, show the channel name
+                            let displayName = platform?.label || 'Unknown';
+                            if (isYt) {
+                                const accId = statusKey.replace('youtube_', '');
+                                const acct = connectedAccounts.find(a => a.id === accId);
+                                displayName = acct ? `YouTube – ${getAccountDisplayName(acct)}` : 'YouTube';
+                            }
+
                             return (
-                                <div key={id} className={`platform-status-row ${status?.status}`}>
-                                    <div className="platform-status-icon" style={{ color: platform.color }}>
+                                <div key={statusKey} className={`platform-status-row ${status?.status}`}>
+                                    <div className="platform-status-icon" style={{ color: platform?.color || '#FF0000' }}>
                                         <Icon size={20} />
                                     </div>
                                     <div className="platform-status-details">
                                         <div className="platform-status-top">
-                                            <div className="platform-status-name">{platform.label}</div>
+                                            <div className="platform-status-name">{displayName}</div>
                                             <div className="platform-status-badge">
                                                 {status?.status === 'uploading' && (
                                                     <><Loader2 size={14} className="animate-spin" /> {progress}%</>
@@ -933,14 +1120,13 @@ const Upload = () => {
                                                 )}
                                             </div>
                                         </div>
-                                        {/* Progress Bar */}
                                         {status?.status === 'uploading' && (
                                             <div className="upload-progress-track">
                                                 <div
                                                     className="upload-progress-fill"
                                                     style={{
                                                         width: `${progress}%`,
-                                                        background: platform.color || 'var(--primary)',
+                                                        background: platform?.color || 'var(--primary)',
                                                     }}
                                                 />
                                             </div>
@@ -976,17 +1162,26 @@ const Upload = () => {
                     </div>
 
                     <div className="platform-results-list">
-                        {Object.entries(platformStatuses).map(([id, status]) => {
-                            const platform = PLATFORMS.find(p => p.id === id);
-                            const Icon = platform.icon;
+                        {Object.entries(platformStatuses).map(([statusKey, status]) => {
+                            const isYt = statusKey.startsWith('youtube_');
+                            const platformId = isYt ? 'youtube' : statusKey;
+                            const platform = PLATFORMS.find(p => p.id === platformId);
+                            const Icon = platform?.icon || Youtube;
+
+                            let displayName = platform?.label || 'Unknown';
+                            if (isYt) {
+                                const accId = statusKey.replace('youtube_', '');
+                                const acct = connectedAccounts.find(a => a.id === accId);
+                                displayName = acct ? `YouTube – ${getAccountDisplayName(acct)}` : 'YouTube';
+                            }
 
                             return (
-                                <div key={id} className={`platform-result-row ${status.status}`}>
-                                    <div className="platform-result-icon" style={{ color: platform.color }}>
+                                <div key={statusKey} className={`platform-result-row ${status.status}`}>
+                                    <div className="platform-result-icon" style={{ color: platform?.color || '#FF0000' }}>
                                         <Icon size={20} />
                                     </div>
                                     <div className="platform-result-info">
-                                        <div className="platform-result-name">{platform.label}</div>
+                                        <div className="platform-result-name">{displayName}</div>
                                         {status.status === 'success' && status.url && (
                                             <a href={status.url} target="_blank" rel="noopener noreferrer" className="platform-result-link">
                                                 {status.url} <ExternalLink size={12} />
@@ -1010,7 +1205,7 @@ const Upload = () => {
                         <Link to="/dashboard/posts" className="btn-cancel" style={{ textDecoration: 'none' }}>
                             View All Posts
                         </Link>
-                        <button className="btn-publish" onClick={resetForm}>
+                        <button className="btn-publish" onClick={removeFile}>
                             <UploadCloud size={18} />
                             Upload Another Video
                         </button>

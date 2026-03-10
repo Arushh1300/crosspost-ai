@@ -7,8 +7,15 @@ export const OAUTH_CONFIG = {
         scope: 'https://www.googleapis.com/auth/youtube.upload',
         redirectUri: 'http://localhost:5173/accounts',
     },
+    instagram: {
+        authUrl: 'https://www.facebook.com/v21.0/dialog/oauth',
+        clientId: import.meta.env.VITE_FACEBOOK_APP_ID || 'YOUR_FB_APP_ID',
+        // instagram_basic + instagram_content_publish + pages_show_list + pages_read_engagement
+        scope: 'instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement',
+        redirectUri: `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'}/instagram-callback`,
+    },
     facebook: {
-        authUrl: 'https://www.facebook.com/v18.0/dialog/oauth',
+        authUrl: 'https://www.facebook.com/v21.0/dialog/oauth',
         clientId: 'YOUR_FB_CLIENT_ID',
         scope: 'pages_show_list,pages_read_engagement,pages_manage_posts',
         redirectUri: 'http://localhost:5173/accounts',

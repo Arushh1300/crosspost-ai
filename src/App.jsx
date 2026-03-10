@@ -19,6 +19,7 @@ import Contact from './pages/Contact';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import YouTubeCallback from './pages/YouTubeCallback';
+import InstagramCallback from './pages/InstagramCallback';
 
 function App() {
   return (
@@ -49,6 +50,7 @@ const AppRoutes = () => {
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<TermsOfService />} />
       <Route path="/youtube-callback" element={<YouTubeCallback />} />
+      <Route path="/instagram-callback" element={<InstagramCallback />} />
 
       <Route path="/dashboard" element={
         <ProtectedRoute>

@@ -543,6 +543,63 @@
     margin-top: -0.15rem;
 }
 
+/* ---- YouTube Multi-Select Channel List ---- */
+.yt-multi-select {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+}
+
+.yt-channel-label {
+    font-size: 0.6rem;
+    font-weight: 600;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.1rem;
+}
+
+.yt-channel-option {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.45rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+}
+
+.yt-channel-option:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-main);
+}
+
+.yt-channel-option.checked {
+    background: rgba(94, 106, 210, 0.08);
+    color: var(--text-main);
+}
+
+.yt-checkbox {
+    width: 14px;
+    height: 14px;
+    accent-color: var(--primary);
+    cursor: pointer;
+    flex-shrink: 0;
+    border-radius: 3px;
+}
+
+.yt-channel-option span {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* ---- Privacy Options ---- */
 .privacy-options {
     display: flex;
