@@ -1,16 +1,113 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { useToast } from '../context/ToastContext';
 
-/**
- * InstagramCallback — lightweight landing page for the Instagram OAuth popup.
- *
- * Facebook Login redirects the popup here with an authorization code in the URL.
- * The parent window (ConnectedAccounts) polls this popup's URL,
- * extracts the code, exchanges it for tokens, and closes the popup.
- *
- * This component simply shows a "connecting" status so the user
- * sees feedback while the token hand-off happens.
- */
 const InstagramCallback = () => {
+    const navigate = useNavigate();
+    const { showToast } = useToast();
+    const [status, setStatus] = useState('Processing Facebook/Instagram Connection...');
+
+    useEffect(() => {
+        let isMounted = true;
+        const processFacebookOAuth = async () => {
+            try {
+                // The URL will have #access_token=...&provider_token=...
+                const hashParams = new URLSearchParams(window.location.hash.substring(1));
+                const providerToken = hashParams.get('provider_token');
+
+                const errorDesc = hashParams.get('error_description');
+                if (errorDesc) {
+                    throw new Error(decodeURIComponent(errorDesc).replace(/\+/g, ' '));
+                }
+
+                const searchParams = new URLSearchParams(window.location.search);
+                const queryErrorDesc = searchParams.get('error_description');
+                if (queryErrorDesc) {
+                    throw new Error(decodeURIComponent(queryErrorDesc).replace(/\+/g, ' '));
+                }
+
+                // Clear the hash quickly
+                window.history.replaceState(null, '', window.location.pathname);
+
+                const originalSessionStr = localStorage.getItem('pre_oauth_session');
+                if (!originalSessionStr) {
+                    throw new Error("No original session found. Please log in again.");
+                }
+
+                const originalSession = JSON.parse(originalSessionStr);
+
+                if (!providerToken) {
+                    throw new Error("No provider token found in URL.");
+                }
+
+                // Restore original session 
+                const { error: sessionError } = await supabase.auth.setSession({
+                    access_token: originalSession.access_token,
+                    refresh_token: originalSession.refresh_token,
+                });
+
+                if (sessionError) throw sessionError;
+
+                const fbToken = providerToken;
+
+                try {
+                    const pagesRes = await fetch(`https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token&access_token=${fbToken}`);
+                    const pagesData = await pagesRes.json();
+
+                    if (pagesData.data && pagesData.data.length > 0) {
+                        for (const page of pagesData.data) {
+                            // Insert Facebook Page
+                            await supabase.from('connected_accounts').insert({
+                                user_id: originalSession.user.id,
+                                platform: 'facebook',
+                                account_id: page.id,
+                                account_name: page.name,
+                                access_token: page.access_token,
+                                created_at: new Date().toISOString()
+                            });
+
+                            // Fetch Instagram Business Account
+                            const igRes = await fetch(`https://graph.facebook.com/v19.0/${page.id}?fields=instagram_business_account&access_token=${page.access_token}`);
+                            const igData = await igRes.json();
+
+                            if (igData.instagram_business_account) {
+                                await supabase.from('connected_accounts').insert({
+                                    user_id: originalSession.user.id,
+                                    platform: 'instagram',
+                                    account_id: igData.instagram_business_account.id,
+                                    account_name: page.name,
+                                    access_token: page.access_token,
+                                    created_at: new Date().toISOString()
+                                });
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error fetching Facebook Pages / IG Business Accounts:', e);
+                    throw new Error('Failed to fetch Facebook Pages.');
+                }
+
+                if (isMounted) showToast('Successfully connected Facebook/Instagram!', 'success');
+
+            } catch (err) {
+                console.error("Facebook OAuth Error:", err);
+                if (isMounted) showToast(err.message || 'Failed to connect Facebook', 'error');
+            } finally {
+                localStorage.removeItem('pre_oauth_session');
+                setTimeout(() => {
+                    if (isMounted) navigate('/dashboard/accounts');
+                }, 1000);
+            }
+        };
+
+        processFacebookOAuth();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [navigate, showToast]);
+
     return (
         <div style={{
             height: '100vh',
@@ -32,10 +129,7 @@ const InstagramCallback = () => {
                 borderRadius: '50%',
                 animation: 'spin 1s linear infinite',
             }} />
-            <div>Connecting Instagram...</div>
-            <div style={{ fontSize: '0.8rem', opacity: 0.5 }}>
-                This window will close automatically.
-            </div>
+            <div>{status}</div>
             <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         </div>
     );
