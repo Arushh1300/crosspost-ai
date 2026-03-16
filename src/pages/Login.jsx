@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 import { API_BASE_URL } from '../config';
 import { Link, useNavigate } from 'react-router-dom';
 import './Auth.css';
@@ -11,13 +12,31 @@ const Login = () => {
     const [formData, setFormData] = useState({ email: '', password: '' });
     const [error, setError] = useState(null);
 
+    useEffect(() => {
+        const checkSession = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                navigate('/dashboard');
+            }
+        };
+        checkSession();
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (session) {
+                navigate('/dashboard');
+            }
+        });
+
+        return () => subscription.unsubscribe();
+    }, [navigate]);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError(null);
         try {
             await login(formData.email, formData.password);
-            navigate('/dashboard');
+            window.location.href = '/dashboard';
         } catch (error) {
             console.error(error);
             setError(error.message || 'Failed to sign in');

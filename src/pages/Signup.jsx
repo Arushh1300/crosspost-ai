@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../config';
 import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 import './Auth.css';
 
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +13,24 @@ const Signup = () => {
     const [formData, setFormData] = useState({ name: '', email: '', password: '' });
     const [error, setError] = useState(null);
 
+    useEffect(() => {
+        const checkSession = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                navigate('/dashboard');
+            }
+        };
+        checkSession();
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (session) {
+                navigate('/dashboard');
+            }
+        });
+
+        return () => subscription.unsubscribe();
+    }, [navigate]);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -19,7 +38,7 @@ const Signup = () => {
 
         try {
             await signup(formData.email, formData.password, formData.name);
-            navigate('/dashboard');
+            window.location.href = '/dashboard';
         } catch (error) {
             console.error('Signup failed:', error);
             setError(error.message || 'Failed to create account');
