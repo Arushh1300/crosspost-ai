@@ -7,11 +7,24 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [authError, setAuthError] = useState(null);
     const navigate = useNavigate();
 
     useEffect(() => {
         // Check active session safely
         const checkSession = async () => {
+            let isResolved = false;
+            
+            // 3-second fallback timer in case Supabase API gets completely hung
+            const fallbackTimer = setTimeout(() => {
+                if (isResolved) return;
+                isResolved = true;
+                console.warn("[AuthContext] Session API check timed out after 3000ms. Defaulting to logged out state.");
+                setAuthError("Auth initialization timed out. Please refresh or try again.");
+                setUser(null);
+                setLoading(false);
+            }, 3000);
+
             try {
                 // If we are currently processing an OAuth callback, Supabase may temporarily hand
                 // us the third-party provider's identity. 
@@ -21,6 +34,8 @@ export const AuthProvider = ({ children }) => {
                     try {
                         const parsed = JSON.parse(preOAuthStr);
                         if (parsed?.user) {
+                            isResolved = true;
+                            clearTimeout(fallbackTimer);
                             setUser(parsed.user);
                             setLoading(false);
                             return; // Skip fetching the temporary Google/Facebook user entirely
@@ -30,15 +45,50 @@ export const AuthProvider = ({ children }) => {
                     }
                 }
 
-                const { data, error } = await supabase.auth.getUser();
-                if (error) {
-                    console.error("Auth session check error:", error);
+                // Query for active session token first
+                const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+                
+                if (sessionError || !sessionData?.session) {
+                    if (sessionError) console.error("Session fetch error:", sessionError);
+                    if (!isResolved) {
+                        isResolved = true;
+                        clearTimeout(fallbackTimer);
+                        setUser(null);
+                        setLoading(false);
+                    }
+                    return;
                 }
-                setUser(data?.user ?? null);
+
+                // Valid session token found—now formally verify the secure user identity
+                const { data: userData, error: userError } = await supabase.auth.getUser();
+                
+                if (userError) {
+                    console.error("Auth user fetch error:", userError);
+                    if (!isResolved) {
+                        isResolved = true;
+                        clearTimeout(fallbackTimer);
+                        setAuthError(userError.message || "Could not securely verify user proxy. Please log in again.");
+                        setUser(null); // Boot user out if there is a fake payload
+                        setLoading(false);
+                    }
+                    return;
+                }
+
+                if (!isResolved) {
+                    isResolved = true;
+                    clearTimeout(fallbackTimer);
+                    setUser(userData?.user ?? null);
+                    setLoading(false);
+                }
             } catch (err) {
                 console.error("Unexpected error checking session:", err);
-            } finally {
-                setLoading(false);
+                if (!isResolved) {
+                    isResolved = true;
+                    clearTimeout(fallbackTimer);
+                    setAuthError(err.message || "An unexpected error occurred reading your session.");
+                    setUser(null); 
+                    setLoading(false);
+                }
             }
         };
 
@@ -173,6 +223,39 @@ export const AuthProvider = ({ children }) => {
                 }}></div>
                 <div>Initializing application...</div>
                 <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+            </div>
+        );
+    }
+
+    if (authError && !user) {
+        return (
+            <div style={{
+                height: '100vh',
+                width: '100vw',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'var(--bg-app, #0B0E14)',
+                color: '#ef4444',
+                flexDirection: 'column',
+                gap: '1rem'
+            }}>
+                <div style={{ fontSize: '1.2rem', fontWeight: 600 }}>Authentication Error</div>
+                <div style={{ color: 'var(--text-muted)' }}>{authError}</div>
+                <button 
+                    onClick={() => { setAuthError(null); navigate('/login'); }}
+                    style={{
+                        marginTop: '1rem',
+                        padding: '0.5rem 1rem',
+                        background: 'var(--primary, #5E6AD2)',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer'
+                    }}
+                >
+                    Return to Login
+                </button>
             </div>
         );
     }
