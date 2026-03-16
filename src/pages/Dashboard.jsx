@@ -350,6 +350,101 @@ const Dashboard = () => {
     const hasAccounts = accounts.length > 0;
     const hasAnalyticsData = Object.keys(ytInsightsMap).length > 0;
 
+    const renderEmptyState = () => (
+        <div className="onboarding-section">
+            <div className="onboarding-card">
+                <div className="onboarding-icon-wrapper">
+                    <div className="onboarding-icon">
+                        <Link2 size={32} />
+                    </div>
+                    <div className="onboarding-glow" />
+                </div>
+                <h2 className="onboarding-title">Connect Your First Account</h2>
+                <p className="onboarding-description">
+                    Start by connecting your YouTube account. More platforms like Instagram and Facebook are coming soon.
+                </p>
+                <div className="onboarding-actions">
+                    {PLATFORMS.map(platform => {
+                        const Icon = platform.icon;
+                        const isComingSoon = platform.status === 'coming_soon';
+
+                        if (isComingSoon) {
+                            return (
+                                <button
+                                    key={platform.id}
+                                    className="onboarding-btn coming-soon"
+                                    disabled
+                                    title={`${platform.name} — coming soon`}
+                                >
+                                    <Icon size={18} />
+                                    {platform.name}
+                                    <span className="onboarding-coming-soon-badge">Soon</span>
+                                </button>
+                            );
+                        }
+
+                        return (
+                            <button
+                                key={platform.id}
+                                className={`onboarding-btn ${platform.id}`}
+                                onClick={() => navigate('/dashboard/accounts')}
+                            >
+                                <Icon size={20} />
+                                Connect {platform.name}
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="onboarding-secondary">
+                    <Link to="/dashboard/accounts" className="onboarding-link">
+                        View all platforms <ArrowRight size={14} />
+                    </Link>
+                </div>
+            </div>
+
+            {/* What you can do once connected */}
+            <div className="onboarding-features">
+                <div className="onboarding-feature-card">
+                    <div className="feature-icon-mini"><BarChart3 size={20} /></div>
+                    <h3>Unified Analytics</h3>
+                    <p>Track subscribers, views, and engagement across all platforms in one place.</p>
+                </div>
+                <div className="onboarding-feature-card">
+                    <div className="feature-icon-mini"><Video size={20} /></div>
+                    <h3>Cross-Post Videos</h3>
+                    <p>Upload once and publish to YouTube, Instagram, LinkedIn, and Facebook simultaneously.</p>
+                </div>
+                <div className="onboarding-feature-card">
+                    <div className="feature-icon-mini"><TrendingUp size={20} /></div>
+                    <h3>Growth Insights</h3>
+                    <p>Monitor subscriber growth, view trends, and platform performance over time.</p>
+                </div>
+            </div>
+        </div>
+    );
+
+    const renderConnectedAccounts = (accs) => (
+        <div className="connected-channels-wrapper" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            {accs.map(acc => (
+                <div key={acc.id} className="channel-card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    {acc.channel_thumbnail ? (
+                        <img src={acc.channel_thumbnail} alt={acc.channel_name || acc.account_name} style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
+                    ) : (
+                        <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {getPlatformIcon(acc.platform, 24)}
+                        </div>
+                    )}
+                    <div>
+                        <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-light)' }}>{acc.channel_name || acc.account_name || 'Channel'}</h3>
+                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-faint)', textTransform: 'capitalize' }}>
+                            {acc.platform} Connected
+                        </p>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+
     return (
         <div className="dashboard-container">
             {/* Header — always shown */}
@@ -405,103 +500,11 @@ const Dashboard = () => {
                 </div>
             </div>
 
-            {/* ========== ONBOARDING STATE — No accounts connected ========== */}
-            {!hasAccounts && (
-                <div className="onboarding-section">
-                    <div className="onboarding-card">
-                        <div className="onboarding-icon-wrapper">
-                            <div className="onboarding-icon">
-                                <Link2 size={32} />
-                            </div>
-                            <div className="onboarding-glow" />
-                        </div>
-                        <h2 className="onboarding-title">Connect Your First Account</h2>
-                        <p className="onboarding-description">
-                            Start by connecting your YouTube account. More platforms like Instagram and Facebook are coming soon.
-                        </p>
-                        <div className="onboarding-actions">
-                            {PLATFORMS.map(platform => {
-                                const Icon = platform.icon;
-                                const isComingSoon = platform.status === 'coming_soon';
-
-                                if (isComingSoon) {
-                                    return (
-                                        <button
-                                            key={platform.id}
-                                            className="onboarding-btn coming-soon"
-                                            disabled
-                                            title={`${platform.name} — coming soon`}
-                                        >
-                                            <Icon size={18} />
-                                            {platform.name}
-                                            <span className="onboarding-coming-soon-badge">Soon</span>
-                                        </button>
-                                    );
-                                }
-
-                                return (
-                                    <button
-                                        key={platform.id}
-                                        className={`onboarding-btn ${platform.id}`}
-                                        onClick={() => navigate('/dashboard/accounts')}
-                                    >
-                                        <Icon size={20} />
-                                        Connect {platform.name}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <div className="onboarding-secondary">
-                            <Link to="/dashboard/accounts" className="onboarding-link">
-                                View all platforms <ArrowRight size={14} />
-                            </Link>
-                        </div>
-                    </div>
-
-                    {/* What you can do once connected */}
-                    <div className="onboarding-features">
-                        <div className="onboarding-feature-card">
-                            <div className="feature-icon-mini"><BarChart3 size={20} /></div>
-                            <h3>Unified Analytics</h3>
-                            <p>Track subscribers, views, and engagement across all platforms in one place.</p>
-                        </div>
-                        <div className="onboarding-feature-card">
-                            <div className="feature-icon-mini"><Video size={20} /></div>
-                            <h3>Cross-Post Videos</h3>
-                            <p>Upload once and publish to YouTube, Instagram, LinkedIn, and Facebook simultaneously.</p>
-                        </div>
-                        <div className="onboarding-feature-card">
-                            <div className="feature-icon-mini"><TrendingUp size={20} /></div>
-                            <h3>Growth Insights</h3>
-                            <p>Monitor subscriber growth, view trends, and platform performance over time.</p>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ========== ANALYTICS DASHBOARD — Accounts connected ========== */}
-            {hasAccounts && (
+            {/* ========== CONDITIONAL RENDERING FOR BODY ========== */}
+            {accounts.length > 0 ? (
                 <>
-                    {/* Connected Channel Cards Wrapper */}
-                    <div className="connected-channels-wrapper" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-                        {accounts.map(acc => (
-                            <div key={acc.id} className="channel-card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                                {acc.channel_thumbnail ? (
-                                    <img src={acc.channel_thumbnail} alt={acc.channel_name || acc.account_name} style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                                ) : (
-                                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                        {getPlatformIcon(acc.platform, 24)}
-                                    </div>
-                                )}
-                                <div>
-                                    <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-light)' }}>{acc.channel_name || acc.account_name || 'Channel'}</h3>
-                                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-faint)', textTransform: 'capitalize' }}>
-                                        {acc.platform} Connected
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                    {/* Render Linked Account Cards */}
+                    {renderConnectedAccounts(accounts)}
 
                     {/* Analytics Summary Cards */}
                     <div className="analytics-cards-grid">
@@ -813,6 +816,8 @@ const Dashboard = () => {
                         </div>
                     </div>
                 </>
+            ) : (
+                renderEmptyState()
             )}
         </div>
     );

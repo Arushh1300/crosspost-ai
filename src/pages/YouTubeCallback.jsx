@@ -177,7 +177,7 @@ const YouTubeCallback = () => {
             } finally {
                 localStorage.removeItem('pre_oauth_session');
                 setTimeout(() => {
-                    if (isMounted) navigate('/dashboard/accounts');
+                    if (isMounted) navigate('/dashboard');
                 }, 1500);
             }
         };
