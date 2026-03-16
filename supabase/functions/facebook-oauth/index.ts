@@ -24,13 +24,12 @@ serve(async (req: Request) => {
   // ── Read env vars ───────────────────────────────────────────────────────────
   const FB_APP_ID = Deno.env.get("FACEBOOK_APP_ID") ?? "3472753119557488";
   const FB_APP_SECRET = Deno.env.get("FACEBOOK_APP_SECRET") ?? "";
-  const REDIRECT_URI = Deno.env.get("FACEBOOK_REDIRECT_URI") ??
+  const DEFAULT_REDIRECT_URI = Deno.env.get("FACEBOOK_REDIRECT_URI") ??
     "http://localhost:5176/auth/facebook/callback";
 
   console.log("[facebook-oauth] ====== Function invoked ======");
   console.log("[facebook-oauth] FB_APP_ID:", FB_APP_ID);
   console.log("[facebook-oauth] FB_APP_SECRET set:", FB_APP_SECRET.length > 0);
-  console.log("[facebook-oauth] REDIRECT_URI:", REDIRECT_URI);
 
   // ── Guard: secret must exist ────────────────────────────────────────────────
   if (!FB_APP_SECRET) {
@@ -44,19 +43,22 @@ serve(async (req: Request) => {
   // ── Parse request body ──────────────────────────────────────────────────────
   let code: string | undefined;
   let user_id: string | undefined;
+  let redirect_uri: string | undefined;
 
   try {
     const body = await req.json();
     code = body?.code;
     user_id = body?.user_id;
+    redirect_uri = body?.redirect_uri ?? DEFAULT_REDIRECT_URI;
   } catch (e) {
     console.error("[facebook-oauth] Body parse error:", e);
     return json(
-      { error: "Invalid JSON body. Expected { code, user_id }." },
+      { error: "Invalid JSON body. Expected { code, user_id, redirect_uri }." },
       400,
     );
   }
 
+  console.log("[facebook-oauth] Using REDIRECT_URI:", redirect_uri);
   console.log(
     "[facebook-oauth] code:",
     code ? `${code.slice(0, 10)}…` : "MISSING",
@@ -71,7 +73,7 @@ serve(async (req: Request) => {
     const tokenUrl =
       `https://graph.facebook.com/v19.0/oauth/access_token` +
       `?client_id=${FB_APP_ID}` +
-      `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
+      `&redirect_uri=${encodeURIComponent(redirect_uri!)}` +
       `&client_secret=${FB_APP_SECRET}` +
       `&code=${encodeURIComponent(code)}`;
 

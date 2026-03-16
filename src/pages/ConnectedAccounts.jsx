@@ -136,10 +136,8 @@ const ConnectedAccounts = () => {
 
             setProcessingId('youtube-new');
 
-            // Use the configured client base URL so the redirect URI is always correct
-            // regardless of which port Vite happens to be running on.
-            const baseUrl = import.meta.env.VITE_CLIENT_URL || window.location.origin;
-            const redirectTo = `${baseUrl}/youtube-callback`;
+            // Use the current origin so the redirect URI matches the environment (localhost vs vercel)
+            const redirectTo = window.location.origin + '/youtube-callback';
 
             const scopes = [
                 'https://www.googleapis.com/auth/youtube.upload',
@@ -187,7 +185,7 @@ const ConnectedAccounts = () => {
 
             // Redirect directly to the Meta OAuth dialog
             const FB_APP_ID = '3472753119557488';
-            const REDIRECT_URI = 'http://localhost:5176/auth/facebook/callback';
+            const REDIRECT_URI = window.location.origin + '/auth/facebook/callback';
             const SCOPES = 'pages_show_list,pages_read_engagement';
 
             const oauthUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FB_APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(SCOPES)}&response_type=code`;

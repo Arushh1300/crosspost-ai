@@ -111,9 +111,10 @@ const FacebookCallback = () => {
         const EDGE_FN_URL =
             'https://ufswxmvxpydqonkrdabu.supabase.co/functions/v1/facebook-oauth';
 
-        const requestBody = { code, user_id: userId };
+        const redirect_uri = window.location.origin + '/auth/facebook/callback';
+        const requestBody = { code, user_id: userId, redirect_uri };
         console.log('[FacebookCallback] Edge Function URL:', EDGE_FN_URL);
-        console.log('[FacebookCallback] Request body:', { code: code.slice(0, 12) + '…', user_id: userId });
+        console.log('[FacebookCallback] Request body:', { code: code.slice(0, 12) + '…', user_id: userId, redirect_uri });
         console.log('[FacebookCallback] Session token present:', !!sessionToken);
 
         let res;
