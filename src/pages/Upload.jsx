@@ -3,19 +3,17 @@ import { Link } from 'react-router-dom';
 import {
     UploadCloud, X, FileVideo, ArrowRight, Loader2,
     CheckCircle2, AlertCircle, ExternalLink, Tag, Clock,
-    Youtube, Facebook, Linkedin, Instagram, ChevronDown, User, RefreshCw
+    Youtube, ChevronDown, User, RefreshCw, Info, Zap, Video,
+    Sparkles, Hash, Instagram, Linkedin, Twitter
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { PLATFORMS as RAW_PLATFORMS } from '../config/platforms';
 import './Upload.css';
 
-const PLATFORMS = [
-    { id: 'youtube', label: 'YouTube', icon: Youtube, color: '#FF0000', apiName: 'YouTube Data API' },
-    { id: 'instagram', label: 'Instagram Reels', icon: Instagram, color: '#E4405F', apiName: 'Instagram Graph API' },
-    { id: 'linkedin', label: 'LinkedIn', icon: Linkedin, color: '#0A66C2', apiName: 'LinkedIn Media API' },
-    { id: 'facebook', label: 'Facebook', icon: Facebook, color: '#1877F2', apiName: 'Facebook Graph API' },
-];
+// Map shared config → Upload-page shape (add `label` alias and flat icon reference)
+const PLATFORMS = RAW_PLATFORMS.map(p => ({ ...p, label: p.name }));
 
 const Upload = () => {
     const { user } = useAuth();
@@ -33,6 +31,8 @@ const Upload = () => {
     // File state
     const [file, setFile] = useState(null);
     const [fileUploadProgress, setFileUploadProgress] = useState(0);
+    // 'short' | 'video' | null — detected from the file's metadata before the form is shown
+    const [videoType, setVideoType] = useState(null);
 
     // Form state
     const [title, setTitle] = useState('');
@@ -50,10 +50,64 @@ const Upload = () => {
     // Publishing results — keyed by "platformId" for non-YT, "youtube_<accountId>" for YT
     const [platformStatuses, setPlatformStatuses] = useState({});
 
+    // ── AI Content Optimizer ──
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiError, setAiError] = useState('');
+    const [aiResult, setAiResult] = useState(null);   // { youtube, instagram, linkedin, twitter }
+    const [aiEdits, setAiEdits] = useState({});        // user edits on top of AI result
+
     // Load connected accounts on mount
     useEffect(() => {
         if (user) loadConnectedAccounts();
     }, [user]);
+
+    // ── AI Content Optimizer handler ──
+    const runAIOptimizer = async () => {
+        if (!title.trim()) {
+            showToast('Add a title first so the AI has something to work with.', 'error');
+            return;
+        }
+        setAiLoading(true);
+        setAiError('');
+        setAiResult(null);
+        setAiEdits({});
+        try {
+            const res = await fetch('/api/ai-optimize-content', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    videoTitle: title,
+                    videoDescription: description,
+                    platforms: ['youtube', 'instagram', 'linkedin', 'twitter'],
+                    userId: user?.id,
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || `Server error ${res.status}`);
+            }
+            const data = await res.json();
+            setAiResult(data);
+            // Pre-populate editable fields with AI output
+            setAiEdits({
+                youtube_title:         data.youtube?.title       || '',
+                youtube_description:   data.youtube?.description || '',
+                youtube_hashtags:      (data.youtube?.hashtags   || []).join(', '),
+                instagram_caption:     data.instagram?.caption   || '',
+                instagram_hashtags:    (data.instagram?.hashtags || []).join(', '),
+                linkedin_caption:      data.linkedin?.caption    || '',
+                linkedin_hashtags:     (data.linkedin?.hashtags  || []).join(', '),
+                twitter_caption:       data.twitter?.caption     || '',
+                twitter_hashtags:      (data.twitter?.hashtags   || []).join(', '),
+            });
+            showToast('AI content generated! Review and edit before publishing.', 'success');
+        } catch (err) {
+            console.error('AI optimizer error:', err);
+            setAiError(err.message || 'Failed to generate content. Please retry.');
+        } finally {
+            setAiLoading(false);
+        }
+    };
 
     const loadConnectedAccounts = async () => {
         try {
@@ -170,17 +224,49 @@ const Upload = () => {
         if (e.target.files && e.target.files[0]) selectFile(e.target.files[0]);
     };
 
+    // ---- Video type detection (Short vs standard Video) ----
+    // Returns a promise that resolves to 'short' or 'video' by reading the
+    // file's actual duration and pixel dimensions via a temporary <video> element.
+    const detectVideoType = (videoFile) => new Promise((resolve) => {
+        const url = URL.createObjectURL(videoFile);
+        const el = document.createElement('video');
+        el.preload = 'metadata';
+        el.muted = true;
+
+        el.onloadedmetadata = () => {
+            URL.revokeObjectURL(url);
+            const duration = el.duration;           // seconds
+            const width    = el.videoWidth;          // px
+            const height   = el.videoHeight;         // px
+
+            // YouTube Shorts: ≤ 60 s AND taller than it is wide (portrait / 9:16)
+            const isShort = duration <= 60 && height > width;
+            resolve(isShort ? 'short' : 'video');
+        };
+
+        el.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve('video'); // Fallback: treat as standard video on parse error
+        };
+
+        el.src = url;
+    });
+
     const selectFile = (selectedFile) => {
         if (!selectedFile.type.startsWith('video/')) {
             showToast('Please select a video file', 'error');
             return;
         }
         setFile(selectedFile);
+        setVideoType(null); // Reset while detecting
         setViewState('UPLOADING_FILE');
 
         // Auto-fill title from filename
         const nameWithoutExt = selectedFile.name.replace(/\.[^/.]+$/, '');
         setTitle(nameWithoutExt);
+
+        // Run detection in parallel with the progress animation
+        detectVideoType(selectedFile).then(type => setVideoType(type));
 
         // Simulate local file processing/reading
         let progress = 0;
@@ -196,6 +282,7 @@ const Upload = () => {
 
     const removeFile = () => {
         setFile(null);
+        setVideoType(null);
         setViewState('IDLE');
         setFileUploadProgress(0);
         setTitle('');
@@ -277,19 +364,30 @@ const Upload = () => {
             return;
         }
 
-        // Check all selected non-YT platforms are connected
-        const nonYtSelected = selected.filter(id => id !== 'youtube');
-        const disconnected = nonYtSelected.filter(id => !isConnected(id));
-        if (disconnected.length > 0) {
-            showToast(`Connect your ${disconnected.join(', ')} account(s) first`, 'error');
+        // Filter: only process platforms that are active (status === 'active')
+        // This guards against coming-soon platforms being accidentally submitted.
+        const activePlatformIds = selected.filter(id => {
+            const cfg = PLATFORMS.find(p => p.id === id);
+            return cfg?.status === 'active';
+        });
+        if (activePlatformIds.length === 0) {
+            showToast('Please select at least one active platform', 'error');
             return;
         }
 
         setViewState('PUBLISHING');
 
-        // Build initial statuses — one per YouTube account, one per other platform
+        // Check non-YT active platforms are connected
+        const nonYtSelected = activePlatformIds.filter(id => id !== 'youtube');
+        const disconnected = nonYtSelected.filter(id => !isConnected(id));
+        if (disconnected.length > 0) {
+            showToast(`Connect your ${disconnected.join(', ')} account(s) first`, 'error');
+            setViewState('FORM');
+            return;
+        }
+
         const initialStatuses = {};
-        if (selected.includes('youtube')) {
+        if (activePlatformIds.includes('youtube')) {
             selectedYouTubeAccounts.forEach(accId => {
                 initialStatuses[`youtube_${accId}`] = { status: 'uploading', progress: 0 };
             });
@@ -305,7 +403,7 @@ const Upload = () => {
         const publishPromises = [];
 
         // YouTube — one upload per selected account
-        if (selected.includes('youtube')) {
+        if (activePlatformIds.includes('youtube')) {
             selectedYouTubeAccounts.forEach(accId => {
                 const account = connectedAccounts.find(a => a.id === accId);
                 if (account) {
@@ -325,11 +423,14 @@ const Upload = () => {
 
         // Other platforms — single upload each
         if (nonYtSelected.length > 0) {
-            // They require a public URL, so we must upload to Supabase storage first
-            const fbIgPlatforms = nonYtSelected.filter(id => ['facebook', 'instagram', 'linkedin'].includes(id));
-            if (fbIgPlatforms.length > 0) {
-                // Determine shared public URL
-                const storageUploadPromise = (async () => {
+            // Platforms requiring a public URL (e.g., Facebook, Instagram, LinkedIn)
+            const platformsRequiringPublicUrl = nonYtSelected.filter(id => ['facebook', 'instagram', 'linkedin'].includes(id));
+
+            let storageUploadPromise = Promise.resolve(null); // Default to no public URL needed
+
+            if (platformsRequiringPublicUrl.length > 0) {
+                // If any platform needs a public URL, upload to Supabase storage once
+                storageUploadPromise = (async () => {
                     try {
                         const fileExt = file.name.split('.').pop();
                         const fileName = `${user.id}_${Date.now()}.${fileExt}`;
@@ -350,25 +451,22 @@ const Upload = () => {
                         throw new Error('Failed to upload to cloud storage. Ensure "videos" bucket exists and is public.');
                     }
                 })();
-
-                nonYtSelected.forEach(platformId => {
-                    publishPromises.push(
-                        storageUploadPromise
-                            .then(publicUrl => publishToPlatform(platformId, tagArray, publicUrl))
-                            .catch(error => {
-                                console.error(`${platformId} upload error:`, error);
-                                setPlatformStatuses(prev => ({
-                                    ...prev,
-                                    [platformId]: { status: 'failed', error: error.message, progress: 0 }
-                                }));
-                            })
-                    );
-                });
-            } else {
-                nonYtSelected.forEach(platformId => {
-                    publishPromises.push(publishToPlatform(platformId, tagArray, null));
-                });
             }
+
+            // For each non-YouTube platform, create a publish promise
+            nonYtSelected.forEach(platformId => {
+                publishPromises.push(
+                    storageUploadPromise
+                        .then(publicUrl => publishToPlatform(platformId, tagArray, publicUrl))
+                        .catch(error => {
+                            console.error(`${platformId} upload error:`, error);
+                            setPlatformStatuses(prev => ({
+                                ...prev,
+                                [platformId]: { status: 'failed', error: error.message, progress: 0 }
+                            }));
+                        })
+                );
+            });
         }
 
         await Promise.allSettled(publishPromises);
@@ -822,6 +920,25 @@ const Upload = () => {
                             <div className="file-preview-size">
                                 {(file?.size / (1024 * 1024)).toFixed(1)} MB
                             </div>
+                            {/* Video-type detection badge */}
+                            {videoType === 'short' && (
+                                <div className="video-type-badge video-type-short">
+                                    <Zap size={11} />
+                                    This will be uploaded as a YouTube Short
+                                </div>
+                            )}
+                            {videoType === 'video' && (
+                                <div className="video-type-badge video-type-video">
+                                    <Video size={11} />
+                                    This will be uploaded as a YouTube Video
+                                </div>
+                            )}
+                            {videoType === null && (
+                                <div className="video-type-badge video-type-detecting">
+                                    <Loader2 size={11} className="animate-spin" />
+                                    Detecting format…
+                                </div>
+                            )}
                         </div>
                         <div className="file-preview-actions">
                             <button className="btn-text-sm" onClick={() => fileInputRef.current.click()}>Replace</button>
@@ -861,6 +978,14 @@ const Upload = () => {
                             />
                             <div className="char-count">{description.length}/5000</div>
                         </div>
+
+                        {/* ── AI Content Optimizer ── TEMPORARILY DISABLED (coming soon)
+                             To re-enable: restore the JSX block that was here.
+                             Backend endpoint /api/ai-optimize-content is preserved.
+                             State variables: aiLoading, aiError, aiResult, aiEdits
+                             Handler: runAIOptimizer()  ── all still in scope above.
+                        */}
+
 
                         {/* Tags */}
                         <div className="form-group">
@@ -905,9 +1030,15 @@ const Upload = () => {
 
                         {/* Platforms */}
                         <div className="form-section">
+                            {/* Info banner */}
+                            <div className="platform-info-banner">
+                                <Info size={14} />
+                                Currently publishing to YouTube. More platforms are coming soon.
+                            </div>
                             <div className="section-title">Publish To</div>
                             <div className="platforms-grid">
                                 {PLATFORMS.map(p => {
+                                    const isComingSoon = p.status === 'coming_soon';
                                     const platformAccts = getAccountsForPlatform(p.id);
                                     const connected = platformAccts.length > 0;
                                     const selected = !!selectedPlatforms[p.id];
@@ -915,6 +1046,22 @@ const Upload = () => {
                                     const isYouTube = p.id === 'youtube';
                                     const hasMultiple = platformAccts.length > 1;
                                     const selectedAcct = !isYouTube ? getSelectedAccountForPlatform(p.id) : null;
+
+                                    // Coming-soon: render a locked, non-interactive card
+                                    if (isComingSoon) {
+                                        return (
+                                            <div
+                                                key={p.id}
+                                                className="platform-card coming-soon"
+                                            >
+                                                <div className="platform-card-icon" style={{ '--platform-color': p.color }}>
+                                                    <Icon size={24} />
+                                                </div>
+                                                <div className="platform-card-label">{p.label}</div>
+                                                <span className="platform-coming-soon-badge">Coming Soon</span>
+                                            </div>
+                                        );
+                                    }
 
                                     return (
                                         <div

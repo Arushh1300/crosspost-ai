@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-    CheckCircle2, ArrowRight, Youtube, Facebook,
-    Linkedin, Instagram, Play, Layers, Zap, Clock, Globe,
-    Upload as UploadIcon, BarChart3, ShieldCheck, ChevronRight
+    CheckCircle2, ArrowRight, Youtube,
+    Linkedin, Instagram, Play, Zap, Clock, Globe,
+    Upload as UploadIcon, BarChart3, ChevronRight,
+    Rocket, Sparkles, Calendar, X, Copy, TrendingDown, AlertCircle
 } from 'lucide-react';
 import './LandingPage.css';
 
@@ -38,6 +39,14 @@ const ScrollReveal = ({ children, className = '', delay = 0 }) => {
     );
 };
 
+// Single source of truth for platform status — used in Preview and Trust sections
+const PLATFORMS = [
+    { id: 'youtube', label: 'YouTube', Icon: Youtube, color: '#FF0000', available: true },
+    { id: 'instagram', label: 'Instagram', Icon: Instagram, color: '#E4405F', available: false },
+    { id: 'linkedin', label: 'LinkedIn', Icon: Linkedin, color: '#0A66C2', available: false },
+    { id: 'more', label: 'More Platforms', Icon: Globe, color: '#94a3b8', available: false },
+];
+
 const LandingPage = () => {
     // const { user } = useAuth(); // Removed as we want static marketing page behavior
     const navigate = useNavigate();
@@ -59,12 +68,12 @@ const LandingPage = () => {
                         <div className="logo-icon">
                             <Zap size={20} fill="currentColor" />
                         </div>
-                        <span className="logo-text">Crosspost AI</span>
+                        <span className="logo-text">CrossPost AI</span>
                     </div>
                     <div className="nav-actions">
                         <Link to="/login" className="nav-link">Sign In</Link>
                         <button onClick={() => navigate('/login')} className="btn-primary">
-                            Get Started Free
+                            Start Free Beta
                         </button>
                     </div>
                 </div>
@@ -74,35 +83,42 @@ const LandingPage = () => {
             <section className="hero">
                 <div className="hero-content">
                     <ScrollReveal>
-                        <div className="badge-pill">
-                            <span className="badge-dot"></span>
-                            New: AI Caption Generation
+                        <div className="early-beta-badge">
+                            <Rocket size={13} />
+                            <span className="ebadge-title">EARLY CREATOR BETA</span>
+                            <span className="ebadge-sep" />
+                            <span className="ebadge-sub">🚀 Perfect for creators managing multiple YouTube channels.</span>
                         </div>
                     </ScrollReveal>
 
                     <ScrollReveal delay={100}>
                         <h1 className="hero-title">
-                            Upload once.<br />
-                            <span className="text-gradient">Publish everywhere.</span>
+                            Upload Once.
+                            <br />
+                            <span className="text-gradient">Publish to All Your YouTube Channels.</span>
                         </h1>
                     </ScrollReveal>
 
                     <ScrollReveal delay={200}>
                         <p className="hero-subtitle">
-                            The intelligent platform for creators to distribute video content across YouTube,
-                            Instagram, and LinkedIn in seconds. No more manual uploading.
+                            Connect your channels and CrossPost AI automatically publishes your video to every connected YouTube channel in one click.
                         </p>
+                        <div className="hero-beta-note">
+                            <span className="beta-live"><span className="live-dot" />YouTube — live now</span>
+                            <span className="beta-soon">Instagram, LinkedIn &amp; more launching soon</span>
+                        </div>
                     </ScrollReveal>
 
                     <ScrollReveal delay={300}>
                         <div className="hero-cta-group">
                             <button onClick={handleGetStarted} className="btn-hero">
-                                Get Started Free <ArrowRight size={18} />
+                                <Youtube size={17} /> Join Free Beta <ArrowRight size={17} />
                             </button>
                             <Link to="/login" className="btn-secondary">
                                 Sign In
                             </Link>
                         </div>
+                        <p className="hero-under-cta">No credit card required &bull; Setup takes less than 30 seconds.</p>
                     </ScrollReveal>
                 </div>
 
@@ -141,76 +157,139 @@ const LandingPage = () => {
                 </ScrollReveal>
             </section>
 
-            {/* Platform Marquee / Trust */}
-            <div className="trust-section">
-                <p>TRUSTED BY CREATORS GROWING ON</p>
-                <div className="logos-row">
-                    <div className="logo-item"><Youtube size={24} /> YouTube</div>
-                    <div className="logo-item"><Facebook size={24} /> Facebook</div>
-                    <div className="logo-item"><Linkedin size={24} /> LinkedIn</div>
-                    <div className="logo-item"><Instagram size={24} /> Instagram</div>
 
-                </div>
-            </div>
 
-            {/* Workflow Section */}
-            <section className="workflow-section">
+            {/* Problem Section */}
+            <section className="problem-section">
                 <ScrollReveal>
                     <div className="section-header">
-                        <h2>Your entire workflow,<br />automated.</h2>
-                        <p>Focus on creating. Let us handle the distribution logistics.</p>
+                        <div className="section-eyebrow">Sound familiar?</div>
+                        <h2>The creator's biggest <span className="text-gradient-primary">time-waster</span></h2>
+                        <p>Every creator with multiple channels runs into the same wall.</p>
                     </div>
                 </ScrollReveal>
+                <ScrollReveal delay={100}>
+                    <div className="problem-grid">
+                        {[
+                            { Icon: Copy, text: 'Uploading the same video to multiple channels manually' },
+                            { Icon: AlertCircle, text: 'Copy-pasting titles, descriptions and tags across platforms' },
+                            { Icon: Clock, text: 'Wasting hours on repetitive manual uploads' },
+                            { Icon: TrendingDown, text: 'Missing optimal publishing windows due to slow uploads' },
+                        ].map(({ Icon, text }) => (
+                            <div key={text} className="problem-item">
+                                <span className="problem-icon"><Icon size={18} /></span>
+                                <span>{text}</span>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="problem-solution-line">
+                        CrossPost AI automates all of this — so you never do it manually again.
+                    </div>
+                </ScrollReveal>
+            </section>
 
-                <div className="workflow-grid">
-                    <ScrollReveal delay={100} className="feature-card glass-panel">
-                        <div className="icon-box"><UploadIcon size={24} /></div>
-                        <h3>Smart Upload</h3>
-                        <p>Drag & drop your video. We automatically optimize formats for Shorts and Reels.</p>
+            {/* How it Works */}
+            <section className="how-it-works-section">
+                <ScrollReveal>
+                    <div className="section-header">
+                        <div className="section-eyebrow">Simple &amp; Fast</div>
+                        <h2>How <span className="text-gradient-primary">CrossPost AI</span> Works</h2>
+                    </div>
+                </ScrollReveal>
+                <div className="hiw-steps">
+                    <ScrollReveal delay={100} className="hiw-step">
+                        <div className="hiw-step-num">1</div>
+                        <div className="hiw-step-icon"><Youtube size={28} /></div>
+                        <h3>Connect your YouTube channels</h3>
+                        <p>Securely connect your YouTube channels via OAuth. No passwords stored.</p>
                     </ScrollReveal>
-
-                    <ScrollReveal delay={200} className="feature-card glass-panel">
-                        <div className="icon-box"><Zap size={24} /></div>
-                        <h3>AI Captions</h3>
-                        <p>Generate viral captions and hashtags tailored to each platform's specific audience.</p>
+                    <div className="hiw-connector" />
+                    <ScrollReveal delay={200} className="hiw-step">
+                        <div className="hiw-step-num">2</div>
+                        <div className="hiw-step-icon"><UploadIcon size={28} /></div>
+                        <h3>Upload your video once</h3>
+                        <p>Drag &amp; drop your video and add the title once.</p>
                     </ScrollReveal>
-
-                    <ScrollReveal delay={300} className="feature-card glass-panel">
-                        <div className="icon-box"><Clock size={24} /></div>
-                        <h3>Scheduling</h3>
-                        <p>Set it and forget it. Schedule content for peak engagement times across timezones.</p>
-                    </ScrollReveal>
-
-                    <ScrollReveal delay={400} className="feature-card glass-panel">
-                        <div className="icon-box"><BarChart3 size={24} /></div>
-                        <h3>Unified Analytics</h3>
-                        <p>Track performance across all platforms in one simple dashboard.</p>
+                    <div className="hiw-connector" />
+                    <ScrollReveal delay={300} className="hiw-step">
+                        <div className="hiw-step-num">3</div>
+                        <div className="hiw-step-icon"><CheckCircle2 size={28} /></div>
+                        <h3>Published to all instantly</h3>
+                        <p>CrossPost AI successfully posts to all connected YouTube channels simultaneously.</p>
                     </ScrollReveal>
                 </div>
             </section>
 
-            {/* Problem / Solution */}
-            <section className="comparison-section">
-                <div className="comparison-container glass-panel">
-                    <div className="comparison-col manual">
-                        <div className="col-header text-muted">The Old Way</div>
-                        <ul>
-                            <li><span className="x-mark">×</span> Uploading to 5 apps manually</li>
-                            <li><span className="x-mark">×</span> Copy-pasting captions</li>
-                            <li><span className="x-mark">×</span> Re-editing for aspect ratios</li>
-                            <li><span className="x-mark">×</span> Losing hours every week</li>
-                        </ul>
+
+
+            {/* What You Can Do Today */}
+            <section className="today-section">
+                <ScrollReveal>
+                    <div className="section-header">
+                        <div className="section-eyebrow">Available now</div>
+                        <h2>What you can do <span className="text-gradient-primary">today</span></h2>
                     </div>
-                    <div className="divider"></div>
-                    <div className="comparison-col automated">
-                        <div className="col-header text-primary">With Crosspost AI</div>
-                        <ul>
-                            <li><span className="check-mark"><CheckCircle2 size={16} /></span> <strong>One click</strong> publish everywhere</li>
-                            <li><span className="check-mark"><CheckCircle2 size={16} /></span> <strong>AI auto-generated</strong> captions</li>
-                            <li><span className="check-mark"><CheckCircle2 size={16} /></span> <strong>Auto-compliance</strong> checks</li>
-                            <li><span className="check-mark"><CheckCircle2 size={16} /></span> <strong>Save 10+ hours</strong>/week</li>
-                        </ul>
+                </ScrollReveal>
+                <div className="today-grid">
+                    {[
+                        { Icon: Youtube, title: 'Connect multiple YouTube channels', desc: 'Securely connect and manage all your YouTube channels from one dashboard.', delay: 100 },
+                        { Icon: UploadIcon, title: 'Upload once, publish to all channels', desc: 'Push videos to every connected YouTube channel automatically.', delay: 200 },
+                        { Icon: Zap, title: 'Automatic Short Detection', desc: 'Automatically detects Shorts vs Long videos.', delay: 300 },
+                        { Icon: BarChart3, title: 'Simple Creator Dashboard', desc: 'See all your channel uploads and status in one clean layout.', delay: 400 },
+                    ].map(({ Icon, title, desc, delay }) => (
+                        <ScrollReveal key={title} delay={delay} className="today-card glass-panel">
+                            <span className="today-check"><CheckCircle2 size={15} /></span>
+                            <div className="icon-box"><Icon size={22} /></div>
+                            <h3>{title}</h3>
+                            <p>{desc}</p>
+                        </ScrollReveal>
+                    ))}
+                </div>
+
+                {/* Coming Soon features */}
+                <ScrollReveal delay={200}>
+                    <div className="coming-soon-features">
+                        <div className="csf-header">
+                            <Rocket size={15} />
+                            Coming Soon
+                        </div>
+                        <div className="csf-grid">
+                            {[
+                                { Icon: Instagram, text: 'Instagram publishing' },
+                                { Icon: Linkedin, text: 'LinkedIn video publishing' },
+                                { Icon: Calendar, text: 'Multi-platform scheduling' },
+                            ].map(({ Icon, text }) => (
+                                <div key={text} className="csf-item">
+                                    <Icon size={14} />
+                                    <span>{text}</span>
+                                </div>
+                            ))}
+                        </div>
                     </div>
+                </ScrollReveal>
+            </section>
+
+            {/* Key Benefits */}
+            <section className="benefits-section">
+                <ScrollReveal>
+                    <div className="section-header">
+                        <div className="section-eyebrow">Why creators love it</div>
+                        <h2>Why creators love <span className="text-gradient-primary">CrossPost AI</span></h2>
+                    </div>
+                </ScrollReveal>
+                <div className="benefits-grid">
+                    {[
+                        { icon: '⏰', title: 'Save hours every week', desc: 'Stop spending time on repetitive manual uploads.' },
+                        { icon: '📊', title: 'Manage all channels', desc: 'Control all your YouTube channels from a single dashboard.' },
+                        { icon: '⚡', title: 'Smart detection', desc: 'Automatically detects Shorts vs Long videos.' },
+                        { icon: '🧠', title: 'AI Automation (coming soon)', desc: 'Generate optimized AI titles and hashtags automatically.' },
+                    ].map(({ icon, title, desc }) => (
+                        <ScrollReveal key={title} className="benefit-card glass-panel">
+                            <span className="benefit-icon">{icon}</span>
+                            <h3>{title}</h3>
+                            <p>{desc}</p>
+                        </ScrollReveal>
+                    ))}
                 </div>
             </section>
 
@@ -223,11 +302,11 @@ const LandingPage = () => {
                         </div>
                         <div className="founder-text-col">
                             <p className="founder-message">
-                                "I built Crosspost AI to remove the friction from video distribution, letting creators focus entirely on their craft."
+                                "I built CrossPost AI because I was spending more time uploading than creating. Now I publish to all my channels in one click."
                             </p>
                             <div className="founder-identity">
                                 <span className="founder-name">Arush Dwivedi</span>
-                                <span className="founder-role">Founder, Crosspost AI</span>
+                                <span className="founder-role">Founder, CrossPost AI</span>
                             </div>
                         </div>
                     </div>
@@ -238,22 +317,37 @@ const LandingPage = () => {
             <section className="cta-section">
                 <ScrollReveal>
                     <div className="cta-content">
-                        <h2>Ready to go viral?</h2>
-                        <p>Join thousands of creators saving time and growing faster with Crosspost AI.</p>
+                        <h2>Start publishing faster today.</h2>
+                        <p>Be among the first creators using CrossPost AI. Free forever during beta.</p>
                         <button onClick={handleGetStarted} className="btn-cta">
-                            Start Publishing Free <ChevronRight size={20} />
+                            <Youtube size={20} /> Join the Free Beta <ChevronRight size={20} />
                         </button>
+                        <p className="cta-subtext">Be among the first creators using CrossPost AI.</p>
                     </div>
                 </ScrollReveal>
             </section>
 
             {/* Footer */}
             <footer className="footer">
+                <div className="footer-tagline">
+                    Upload once → publish to all your YouTube channels.
+                </div>
                 <div className="footer-content">
                     <div className="footer-brand">
-                        <div className="logo-text">Crosspost AI</div>
-                        <p>© 2026 Crosspost AI. All rights reserved.</p>
+                        <div className="logo-text">CrossPost AI</div>
+                        <p>© 2026 CrossPost AI. All rights reserved.</p>
                     </div>
+
+                    {/* Roadmap preview */}
+                    <div className="footer-roadmap">
+                        <div className="roadmap-heading"><Sparkles size={12} /> Coming Soon</div>
+                        <ul className="roadmap-list">
+                            <li><Instagram size={12} /> Instagram Reels</li>
+                            <li><Linkedin size={12} /> LinkedIn Video Publishing</li>
+                            <li><Zap size={12} /> Multi-platform Scheduling</li>
+                        </ul>
+                    </div>
+
                     <div className="footer-links">
                         <Link to="/about">About</Link>
                         <Link to="/privacy">Privacy Policy</Link>

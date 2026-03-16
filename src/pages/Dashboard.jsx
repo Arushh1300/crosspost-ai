@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
     Plus, Video, Calendar, AlertCircle, CheckCircle2,
     MoreHorizontal, Edit2, Trash2,
-    Youtube, Facebook, Linkedin, Instagram,
+    Youtube, Facebook, Linkedin, Instagram, Twitter,
     Eye, Users, Film, ExternalLink, Clock, ArrowRight,
     BarChart3, TrendingUp, Link2, ChevronDown
 } from 'lucide-react';
+import { PLATFORMS } from '../config/platforms';
 import {
     ResponsiveContainer, AreaChart, Area,
     BarChart, Bar,
@@ -61,6 +62,7 @@ const PLATFORM_COLORS = {
     instagram: '#E4405F',
     linkedin: '#0A66C2',
     facebook: '#1877F2',
+    twitter: '#1DA1F2',
 };
 
 const Dashboard = () => {
@@ -260,11 +262,12 @@ const Dashboard = () => {
     const getPlatformIcon = (platform, size = 14) => {
         const props = { size };
         switch (platform?.toLowerCase()) {
-            case 'youtube': return <Youtube {...props} color="#FF0000" />;
-            case 'facebook': return <Facebook {...props} color="#1877F2" />;
-            case 'linkedin': return <Linkedin {...props} color="#0A66C2" />;
+            case 'youtube':   return <Youtube   {...props} color="#FF0000" />;
+            case 'facebook':  return <Facebook  {...props} color="#1877F2" />;
+            case 'linkedin':  return <Linkedin  {...props} color="#0A66C2" />;
             case 'instagram': return <Instagram {...props} color="#E4405F" />;
-            default: return <Video {...props} />;
+            case 'twitter':   return <Twitter   {...props} color="#1DA1F2" />;
+            default:          return <Video     {...props} />;
         }
     };
 
@@ -402,23 +405,39 @@ const Dashboard = () => {
                         </div>
                         <h2 className="onboarding-title">Connect Your First Account</h2>
                         <p className="onboarding-description">
-                            Start by connecting your YouTube or Instagram account to begin uploading and tracking analytics.
+                            Start by connecting your YouTube account. More platforms like Instagram and Facebook are coming soon.
                         </p>
                         <div className="onboarding-actions">
-                            <button
-                                className="onboarding-btn youtube"
-                                onClick={() => navigate('/dashboard/accounts')}
-                            >
-                                <Youtube size={20} />
-                                Connect YouTube
-                            </button>
-                            <button
-                                className="onboarding-btn instagram"
-                                onClick={() => navigate('/dashboard/accounts')}
-                            >
-                                <Instagram size={20} />
-                                Connect Instagram
-                            </button>
+                            {PLATFORMS.map(platform => {
+                                const Icon = platform.icon;
+                                const isComingSoon = platform.status === 'coming_soon';
+
+                                if (isComingSoon) {
+                                    return (
+                                        <button
+                                            key={platform.id}
+                                            className="onboarding-btn coming-soon"
+                                            disabled
+                                            title={`${platform.name} — coming soon`}
+                                        >
+                                            <Icon size={18} />
+                                            {platform.name}
+                                            <span className="onboarding-coming-soon-badge">Soon</span>
+                                        </button>
+                                    );
+                                }
+
+                                return (
+                                    <button
+                                        key={platform.id}
+                                        className={`onboarding-btn ${platform.id}`}
+                                        onClick={() => navigate('/dashboard/accounts')}
+                                    >
+                                        <Icon size={20} />
+                                        Connect {platform.name}
+                                    </button>
+                                );
+                            })}
                         </div>
                         <div className="onboarding-secondary">
                             <Link to="/dashboard/accounts" className="onboarding-link">
@@ -737,16 +756,20 @@ const Dashboard = () => {
                                 <Link to="/dashboard/accounts" style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--primary)', textDecoration: 'none' }}>MANAGE</Link>
                             </div>
                             <div className="account-list">
-                                {['youtube', 'instagram', 'linkedin', 'facebook'].map(platformId => {
-                                    const platformAccts = accounts.filter(a => a.platform === platformId);
+                                {PLATFORMS.map(platform => {
+                                    const platformAccts = accounts.filter(a => a.platform === platform.id);
                                     const isConnected = platformAccts.length > 0;
+                                    const isComingSoon = platform.status === 'coming_soon';
                                     return (
-                                        <div key={platformId} className="account-row">
+                                        <div key={platform.id} className="account-row">
                                             <div className="account-info">
-                                                {getPlatformIcon(platformId)}
-                                                <span style={{ textTransform: 'capitalize' }}>{platformId}</span>
+                                                {getPlatformIcon(platform.id)}
+                                                <span style={{ textTransform: 'capitalize' }}>{platform.name}</span>
                                                 {platformAccts.length > 1 && (
                                                     <span className="account-count-badge">{platformAccts.length}</span>
+                                                )}
+                                                {isComingSoon && !isConnected && (
+                                                    <span className="widget-coming-soon-pill">Soon</span>
                                                 )}
                                             </div>
                                             <div className={`status-dot ${isConnected ? 'dot-on' : 'dot-off'}`} />

@@ -20,6 +20,7 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import YouTubeCallback from './pages/YouTubeCallback';
 import InstagramCallback from './pages/InstagramCallback';
+import FacebookCallback from './pages/FacebookCallback';
 
 function App() {
   return (
@@ -50,7 +51,10 @@ const AppRoutes = () => {
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<TermsOfService />} />
       <Route path="/youtube-callback" element={<YouTubeCallback />} />
+      {/* Alias so http://localhost:5176/api/auth/youtube/callback also works */}
+      <Route path="/api/auth/youtube/callback" element={<YouTubeCallback />} />
       <Route path="/instagram-callback" element={<InstagramCallback />} />
+      <Route path="/auth/facebook/callback" element={<FacebookCallback />} />
 
       <Route path="/dashboard" element={
         <ProtectedRoute>

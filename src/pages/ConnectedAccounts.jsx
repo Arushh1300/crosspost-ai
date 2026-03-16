@@ -3,45 +3,12 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
-    Youtube, Facebook, Linkedin, Instagram,
-    Plus, Trash2, User, ChevronDown, Shield, RefreshCw
+    Plus, Trash2, User, ChevronDown, Shield, RefreshCw, Clock
 } from 'lucide-react';
+import { PLATFORMS } from '../config/platforms';
 import './ConnectedAccounts.css';
 
-const PLATFORMS = [
-    {
-        id: 'youtube',
-        name: 'YouTube',
-        icon: Youtube,
-        color: '#FF0000',
-        supportsMultiple: true,
-        description: 'Upload videos to your YouTube channels',
-    },
-    {
-        id: 'instagram',
-        name: 'Instagram',
-        icon: Instagram,
-        color: '#E4405F',
-        supportsMultiple: true,
-        description: 'Post Reels to your Instagram accounts',
-    },
-    {
-        id: 'linkedin',
-        name: 'LinkedIn',
-        icon: Linkedin,
-        color: '#0A66C2',
-        supportsMultiple: false,
-        description: 'Share videos on LinkedIn',
-    },
-    {
-        id: 'facebook',
-        name: 'Facebook',
-        icon: Facebook,
-        color: '#1877F2',
-        supportsMultiple: false,
-        description: 'Post to Facebook pages',
-    },
-];
+// PLATFORMS is imported from src/config/platforms.js — the single source of truth.
 
 const ConnectedAccounts = () => {
     const { user } = useAuth();
@@ -86,6 +53,9 @@ const ConnectedAccounts = () => {
     };
 
     const getAccountDisplayName = (account) => {
+        if (account.platform === 'instagram' && account.instagram_username) {
+            return `@${account.instagram_username}`;
+        }
         return account.account_name || account.channel_name || `Account #${account.id?.slice(-4) || '—'}`;
     };
 
@@ -156,32 +126,41 @@ const ConnectedAccounts = () => {
                 return;
             }
 
+            // Persist the current session so YouTubeCallback can restore it after the
+            // OAuth redirect replaces the Supabase session with the Google one.
             localStorage.setItem('pre_oauth_session', JSON.stringify({
                 access_token: originalSession.access_token,
                 refresh_token: originalSession.refresh_token,
-                user: originalSession.user
+                user: originalSession.user,
             }));
 
             setProcessingId('youtube-new');
 
-            const redirectTo = `${window.location.origin}/youtube-callback`;
-            const scopes = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+            // Use the configured client base URL so the redirect URI is always correct
+            // regardless of which port Vite happens to be running on.
+            const baseUrl = import.meta.env.VITE_CLIENT_URL || window.location.origin;
+            const redirectTo = `${baseUrl}/youtube-callback`;
+
+            const scopes = [
+                'https://www.googleapis.com/auth/youtube.upload',
+                'https://www.googleapis.com/auth/youtube.readonly',
+            ].join(' ');
 
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
-                    scopes: scopes,
-                    redirectTo: redirectTo,
+                    scopes,
+                    redirectTo,
                     queryParams: {
                         prompt: 'consent',
-                        access_type: 'offline'
-                    }
-                }
+                        access_type: 'offline',
+                    },
+                },
             });
 
             if (error) throw error;
+            // Browser redirects to Google here — the rest is handled by YouTubeCallback.jsx
 
-            // Page will redirect away here
         } catch (error) {
             console.error('YouTube connection error:', error);
             showToast('An unexpected error occurred while connecting YouTube', 'error');
@@ -193,10 +172,11 @@ const ConnectedAccounts = () => {
         try {
             const { data: { session: originalSession } } = await supabase.auth.getSession();
             if (!originalSession) {
-                showToast('You must be logged in to connect Facebook', 'error');
+                showToast('You must be logged in to connect Facebook / Instagram', 'error');
                 return;
             }
 
+            // Store session so we can restore it after the OAuth redirect
             localStorage.setItem('pre_oauth_session', JSON.stringify({
                 access_token: originalSession.access_token,
                 refresh_token: originalSession.refresh_token,
@@ -204,22 +184,19 @@ const ConnectedAccounts = () => {
             }));
 
             setProcessingId('facebook-new');
-            const redirectTo = `${window.location.origin}/instagram-callback`;
 
-            // Supabase Auth config for Facebook
-            const { error } = await supabase.auth.signInWithOAuth({
-                provider: "facebook",
-                options: {
-                    scopes: 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish',
-                    redirectTo: redirectTo
-                }
-            });
+            // Redirect directly to the Meta OAuth dialog
+            const FB_APP_ID = '3472753119557488';
+            const REDIRECT_URI = 'http://localhost:5176/auth/facebook/callback';
+            const SCOPES = 'pages_show_list,pages_read_engagement';
 
-            if (error) throw error;
-            // Page will redirect away here
+            const oauthUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FB_APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(SCOPES)}&response_type=code`;
+
+            window.location.href = oauthUrl;
+
         } catch (error) {
             console.error('Facebook connection error:', error);
-            showToast('An unexpected error occurred while connecting Facebook', 'error');
+            showToast('An unexpected error occurred while connecting Facebook / Instagram', 'error');
             setProcessingId(null);
         }
     };
@@ -255,26 +232,34 @@ const ConnectedAccounts = () => {
 
             <div className="platforms-list">
                 {PLATFORMS.map(platform => {
+                    const isComingSoon = platform.status === 'coming_soon';
                     const platformAccounts = getAccountsForPlatform(platform.id);
-                    const isExpanded = expandedPlatform === platform.id || platformAccounts.length > 0;
+                    const isExpanded = !isComingSoon && (expandedPlatform === platform.id || platformAccounts.length > 0);
                     const Icon = platform.icon;
-                    const isProcessing = processingId === platform.id || processingId === `${platform.id}-new` || processingId === 'youtube-new' && platform.id === 'youtube';
+                    const isProcessing = processingId === platform.id || processingId === `${platform.id}-new` || (processingId === 'youtube-new' && platform.id === 'youtube');
 
                     return (
-                        <div key={platform.id} className="platform-section">
+                        <div
+                            key={platform.id}
+                            className={`platform-section${isComingSoon ? ' platform-section--coming-soon' : ''}`}
+                        >
                             {/* Platform Header */}
                             <div
-                                className={`platform-header ${isExpanded ? 'expanded' : ''}`}
-                                onClick={() => togglePlatformExpand(platform.id)}
+                                className={`platform-header ${isExpanded ? 'expanded' : ''}${isComingSoon ? ' platform-header--coming-soon' : ''}`}
+                                onClick={() => !isComingSoon && togglePlatformExpand(platform.id)}
+                                style={isComingSoon ? { cursor: 'default' } : {}}
                             >
                                 <div className="platform-header-left">
-                                    <div className="platform-icon-circle" style={{ '--p-color': platform.color }}>
+                                    <div
+                                        className="platform-icon-circle"
+                                        style={{ '--p-color': isComingSoon ? 'var(--text-faint)' : platform.color }}
+                                    >
                                         <Icon size={20} />
                                     </div>
                                     <div className="platform-header-info">
                                         <h3>
                                             {platform.name}
-                                            {platform.supportsMultiple && (
+                                            {!isComingSoon && platform.supportsMultiple && (
                                                 <span className="multi-badge">Multi-account</span>
                                             )}
                                         </h3>
@@ -282,20 +267,28 @@ const ConnectedAccounts = () => {
                                     </div>
                                 </div>
                                 <div className="platform-header-right">
-                                    {platformAccounts.length > 0 && (
+                                    {!isComingSoon && platformAccounts.length > 0 && (
                                         <div className="account-count-badge">
                                             {platformAccounts.length} connected
                                         </div>
                                     )}
-                                    <ChevronDown
-                                        size={18}
-                                        className={`expand-chevron ${isExpanded ? 'rotated' : ''}`}
-                                    />
+                                    {isComingSoon ? (
+                                        <button className="btn-coming-soon" disabled>
+                                            <Clock size={13} />
+                                            Coming Soon
+                                            <span className="coming-soon-badge">Soon</span>
+                                        </button>
+                                    ) : (
+                                        <ChevronDown
+                                            size={18}
+                                            className={`expand-chevron ${isExpanded ? 'rotated' : ''}`}
+                                        />
+                                    )}
                                 </div>
                             </div>
 
-                            {/* Expanded: Account List */}
-                            {isExpanded && (
+                            {/* Expanded: Account List (active platforms only) */}
+                            {!isComingSoon && isExpanded && (
                                 <div className="platform-accounts-panel">
                                     {platformAccounts.length === 0 ? (
                                         <div className="no-account-msg">
@@ -312,6 +305,11 @@ const ConnectedAccounts = () => {
                                                         <div className="account-card-name">
                                                             {getAccountDisplayName(account)}
                                                         </div>
+                                                        {account.platform === 'instagram' && account.account_name && account.instagram_username && (
+                                                            <div style={{ fontSize: '0.72rem', color: 'var(--text-faint)', marginBottom: '2px' }}>
+                                                                via {account.account_name}
+                                                            </div>
+                                                        )}
                                                         <div className="account-card-meta">
                                                             <div className="status-dot-live" />
                                                             Connected
@@ -339,7 +337,7 @@ const ConnectedAccounts = () => {
                                         </div>
                                     )}
 
-                                    {/* Add Another Account */}
+                                    {/* Add / Connect button */}
                                     {(platform.supportsMultiple || platformAccounts.length === 0) && (
                                         <button
                                             className="btn-add-account"

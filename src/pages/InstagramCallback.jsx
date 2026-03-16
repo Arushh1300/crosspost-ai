@@ -12,13 +12,18 @@ const InstagramCallback = () => {
         let isMounted = true;
         const processFacebookOAuth = async () => {
             try {
-                // The URL will have #access_token=...&provider_token=...
-                const hashParams = new URLSearchParams(window.location.hash.substring(1));
-                const providerToken = hashParams.get('provider_token');
+                let providerToken = null;
 
-                const errorDesc = hashParams.get('error_description');
-                if (errorDesc) {
-                    throw new Error(decodeURIComponent(errorDesc).replace(/\+/g, ' '));
+                // 1. Try to read from the hash first
+                const hashStr = window.location.hash;
+                if (hashStr && hashStr.length > 1) {
+                    const hashParams = new URLSearchParams(hashStr.substring(1));
+                    providerToken = hashParams.get('provider_token');
+
+                    const errorDesc = hashParams.get('error_description');
+                    if (errorDesc) {
+                        throw new Error(decodeURIComponent(errorDesc).replace(/\+/g, ' '));
+                    }
                 }
 
                 const searchParams = new URLSearchParams(window.location.search);
@@ -28,17 +33,25 @@ const InstagramCallback = () => {
                 }
 
                 // Clear the hash quickly
-                window.history.replaceState(null, '', window.location.pathname);
+                if (hashStr) {
+                    window.history.replaceState(null, '', window.location.pathname);
+                }
+
+                // 2. Fallback to Supabase session if tokens are missing in hash
+                const { data: { session: currentSession } } = await supabase.auth.getSession();
+                if (!providerToken && currentSession) {
+                    providerToken = currentSession.provider_token;
+                }
 
                 const originalSessionStr = localStorage.getItem('pre_oauth_session');
                 if (!originalSessionStr) {
-                    throw new Error("No original session found. Please log in again.");
+                    throw new Error("No original session found. Please try connecting again.");
                 }
 
                 const originalSession = JSON.parse(originalSessionStr);
 
                 if (!providerToken) {
-                    throw new Error("No provider token found in URL.");
+                    throw new Error("No provider token found. The connection may have failed or timed out.");
                 }
 
                 // Restore original session 
