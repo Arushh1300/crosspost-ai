@@ -13,11 +13,28 @@ export const AuthProvider = ({ children }) => {
         // Check active session safely
         const checkSession = async () => {
             try {
-                const { data, error } = await supabase.auth.getSession();
+                // If we are currently processing an OAuth callback, Supabase may temporarily hand
+                // us the third-party provider's identity. 
+                // Restore the real user state synchronously via the pre_oauth payload instead.
+                const preOAuthStr = localStorage.getItem('pre_oauth_session');
+                if (preOAuthStr) {
+                    try {
+                        const parsed = JSON.parse(preOAuthStr);
+                        if (parsed?.user) {
+                            setUser(parsed.user);
+                            setLoading(false);
+                            return; // Skip fetching the temporary Google/Facebook user entirely
+                        }
+                    } catch (e) {
+                        console.error("Failed to parse pre_oauth_session", e);
+                    }
+                }
+
+                const { data, error } = await supabase.auth.getUser();
                 if (error) {
                     console.error("Auth session check error:", error);
                 }
-                setUser(data?.session?.user ?? null);
+                setUser(data?.user ?? null);
             } catch (err) {
                 console.error("Unexpected error checking session:", err);
             } finally {
@@ -27,19 +44,25 @@ export const AuthProvider = ({ children }) => {
 
         checkSession();
 
-        // Listen for changes — but ignore session swaps caused by the YouTube OAuth popup
+        // Listen for changes
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            const isYouTubePopupActive = localStorage.getItem('youtube_oauth_in_progress') === 'true';
+            const isOAuthFlowActive = !!localStorage.getItem('pre_oauth_session');
 
-            // If YouTube OAuth popup is running, ignore SIGNED_IN events that would
-            // replace the current user with the Google OAuth identity
-            if (isYouTubePopupActive && event === 'SIGNED_IN') {
-                console.log('[AuthContext] Ignoring SIGNED_IN event — YouTube OAuth popup is active');
+            // If OAuth process is running, ignore events that would
+            // replace the current user with the temporary OAuth identity
+            if (isOAuthFlowActive) {
+                console.log(`[AuthContext] Ignoring ${event} event — OAuth flow is active`);
                 return;
             }
 
-            setUser(session?.user ?? null);
-            setLoading(false);
+            try {
+                const { data } = await supabase.auth.getUser();
+                setUser(data?.user ?? null);
+            } catch (error) {
+                console.error("Error confirming user identity:", error);
+            } finally {
+                setLoading(false);
+            }
         });
 
         return () => subscription.unsubscribe();
