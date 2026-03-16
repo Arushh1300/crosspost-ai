@@ -119,6 +119,18 @@ const Dashboard = () => {
                     });
                 }
             )
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'connected_accounts',
+                    filter: `user_id=eq.${user.id}`,
+                },
+                () => {
+                    fetchDashboardData();
+                }
+            )
             .subscribe();
 
         return () => {
@@ -470,6 +482,27 @@ const Dashboard = () => {
             {/* ========== ANALYTICS DASHBOARD — Accounts connected ========== */}
             {hasAccounts && (
                 <>
+                    {/* Connected Channel Cards Wrapper */}
+                    <div className="connected-channels-wrapper" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+                        {accounts.map(acc => (
+                            <div key={acc.id} className="channel-card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                                {acc.channel_thumbnail ? (
+                                    <img src={acc.channel_thumbnail} alt={acc.channel_name || acc.account_name} style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
+                                ) : (
+                                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        {getPlatformIcon(acc.platform, 24)}
+                                    </div>
+                                )}
+                                <div>
+                                    <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-light)' }}>{acc.channel_name || acc.account_name || 'Channel'}</h3>
+                                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-faint)', textTransform: 'capitalize' }}>
+                                        {acc.platform} Connected
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
                     {/* Analytics Summary Cards */}
                     <div className="analytics-cards-grid">
                         <div className="analytics-card">

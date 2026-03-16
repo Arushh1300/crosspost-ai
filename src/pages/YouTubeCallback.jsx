@@ -114,6 +114,8 @@ const YouTubeCallback = () => {
                 setStatus('Fetching your YouTube channel…');
 
                 let channelName = null;
+                let channelId = null;
+                let channelThumbnail = null;
                 try {
                     const channelRes = await fetch(
                         'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
@@ -122,13 +124,16 @@ const YouTubeCallback = () => {
                     if (channelRes.ok) {
                         const channelData = await channelRes.json();
                         if (channelData.items?.length > 0) {
-                            channelName = channelData.items[0].snippet.title;
+                            const item = channelData.items[0];
+                            channelId = item.id;
+                            channelName = item.snippet.title;
+                            channelThumbnail = item.snippet.thumbnails?.default?.url || item.snippet.thumbnails?.high?.url;
                         }
                     } else {
                         console.warn('YouTube channel API returned', channelRes.status);
                     }
                 } catch (e) {
-                    console.warn('Could not fetch YouTube channel name:', e);
+                    console.warn('Could not fetch YouTube channel details:', e);
                 }
 
                 // ----------------------------------------------------------------
@@ -142,6 +147,9 @@ const YouTubeCallback = () => {
                         user_id:      originalSession.user.id,
                         platform:     'youtube',
                         account_name: channelName || 'YouTube Channel',
+                        channel_id:   channelId,
+                        channel_name: channelName || 'YouTube Channel',
+                        channel_thumbnail: channelThumbnail,
                         access_token: providerToken,
                         created_at:   new Date().toISOString(),
                     });
