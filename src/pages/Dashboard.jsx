@@ -403,7 +403,7 @@ const Dashboard = () => {
             </div>
 
             {/* What you can do once connected */}
-            <div className="onboarding-features">
+            <div className="onboarding-features grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6 mt-8">
                 <div className="onboarding-feature-card">
                     <div className="feature-icon-mini"><BarChart3 size={20} /></div>
                     <h3>Unified Analytics</h3>
@@ -424,7 +424,7 @@ const Dashboard = () => {
     );
 
     const renderConnectedAccounts = (accs) => (
-        <div className="connected-channels-wrapper" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+        <div className="connected-channels-wrapper grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
             {accs.map(acc => (
                 <div key={acc.id} className="channel-card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
                     {acc.channel_thumbnail ? (
@@ -446,16 +446,16 @@ const Dashboard = () => {
     );
 
     return (
-        <div className="dashboard-container">
+        <div className="dashboard-container px-2 sm:px-4 md:px-6 lg:px-8 max-w-7xl mx-auto w-full">
             {/* Header — always shown */}
-            <div className="dashboard-header">
+            <div className="dashboard-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 mb-6 sm:mb-8">
                 <div className="dashboard-header-text">
                     <h1>Dashboard</h1>
                     <p>{hasAccounts ? 'Overview of your content performance' : 'Welcome to Crosspost AI'}</p>
                 </div>
                 <div className="dashboard-header-actions">
                     {hasAccounts && (
-                        <>
+                        <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-3 items-stretch sm:items-center">
                             {/* Account Selector */}
                             <div className="account-selector-wrapper">
                                 <button
@@ -489,13 +489,13 @@ const Dashboard = () => {
                                 )}
                             </div>
 
-                            <Link to="/dashboard/upload">
-                                <button className="btn-primary-dash">
+                            <Link to="/dashboard/upload" className="w-full sm:w-auto">
+                                <button className="btn-primary-dash w-full sm:w-auto justify-center">
                                     <Plus size={18} />
                                     Upload Video
                                 </button>
                             </Link>
-                        </>
+                        </div>
                     )}
                 </div>
             </div>
@@ -507,7 +507,7 @@ const Dashboard = () => {
                     {renderConnectedAccounts(accounts)}
 
                     {/* Analytics Summary Cards */}
-                    <div className="analytics-cards-grid">
+                    <div className="analytics-cards-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
                         <div className="analytics-card">
                             <div className="analytics-card-header">
                                 <span className="analytics-card-label">Total Subscribers</span>
@@ -588,7 +588,7 @@ const Dashboard = () => {
 
                     {/* Charts Section — only show when there's analytics data */}
                     {hasAnalyticsData ? (
-                        <div className="charts-grid">
+                        <div className="charts-grid grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 w-full">
                             {/* Views Over Time */}
                             <div className="chart-card">
                                 <div className="chart-card-header">
@@ -646,7 +646,7 @@ const Dashboard = () => {
                             </div>
 
                             {/* Platform Performance */}
-                            <div className="chart-card chart-card-full">
+                            <div className="chart-card chart-card-full lg:col-span-2">
                                 <div className="chart-card-header">
                                     <div className="chart-card-title">
                                         <BarChart3 size={16} />
@@ -682,7 +682,7 @@ const Dashboard = () => {
 
                     {/* Recent Uploads Table */}
                     <div className="uploads-section">
-                        <div className="uploads-section-header">
+                        <div className="uploads-section-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                             <div className="uploads-section-title">
                                 <Film size={18} />
                                 <span>Recent Uploads</span>
@@ -709,8 +709,8 @@ const Dashboard = () => {
                                 </Link>
                             </div>
                         ) : (
-                            <div className="uploads-table-wrapper">
-                                <table className="uploads-table">
+                            <div className="uploads-table-wrapper w-full overflow-x-auto">
+                                <table className="uploads-table min-w-[800px] w-full">
                                     <thead>
                                         <tr>
                                             <th className="th-thumb">Thumbnail</th>
