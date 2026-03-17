@@ -424,14 +424,14 @@ const Dashboard = () => {
     );
 
     const renderConnectedAccounts = (accs) => (
-        <div className="flex items-center gap-3 overflow-x-auto pb-2 mb-6 custom-scrollbar">
+        <div className="flex items-center gap-3 overflow-x-auto pb-1 mb-8 custom-scrollbar">
             {/* All Accounts Pill */}
             <button
                 onClick={() => setSelectedAccountId('all')}
-                className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full border transition-all duration-200 ${
+                className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full border transition-all duration-200 ${
                     selectedAccountId === 'all'
-                        ? 'bg-white/10 border-white/20 text-white shadow-sm'
-                        : 'bg-transparent border-white/5 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                        ? 'bg-white/10 border-white/20 text-white shadow-lg'
+                        : 'bg-transparent border-gray-800 text-gray-400 hover:bg-white/5 hover:text-gray-200'
                 }`}
             >
                 <Users size={16} />
@@ -445,10 +445,10 @@ const Dashboard = () => {
                     <button
                         key={acc.id}
                         onClick={() => setSelectedAccountId(acc.id)}
-                        className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full border transition-all duration-200 ${
+                        className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full border transition-all duration-200 ${
                             isSelected
-                                ? 'bg-white/10 border-white/20 text-white shadow-sm'
-                                : 'bg-transparent border-white/5 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                                ? 'bg-white/10 border-white/20 text-white shadow-lg'
+                                : 'bg-transparent border-gray-800 text-gray-400 hover:bg-white/5 hover:text-gray-200'
                         }`}
                     >
                         {acc.channel_thumbnail ? (
@@ -464,8 +464,8 @@ const Dashboard = () => {
             })}
 
             {/* Add Channel Pill */}
-            <Link to="/dashboard/accounts" className="flex-shrink-0 ml-1">
-                <button className="flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-white/10 text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-all duration-200">
+            <Link to="/dashboard/accounts" className="flex-shrink-0 ml-2">
+                <button className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-dashed border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 hover:bg-white/5 transition-all duration-200">
                     <Plus size={16} />
                     <span className="text-sm font-medium whitespace-nowrap">Add Channel</span>
                 </button>
@@ -474,346 +474,251 @@ const Dashboard = () => {
     );
 
     return (
-        <div className="dashboard-container px-2 sm:px-4 md:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-            {/* Header — always shown */}
-            <div className="dashboard-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 mb-6 sm:mb-8">
+        <div className="dashboard-container px-6 lg:px-8 py-6 max-w-7xl mx-auto w-full space-y-6">
+            {/* Header */}
+            <div className="dashboard-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="dashboard-header-text">
-                    <h1>Dashboard</h1>
-                    <p>{hasAccounts ? 'Overview of your content performance' : 'Welcome to Crosspost AI'}</p>
+                    <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
+                    <p className="text-gray-400 mt-1">{hasAccounts ? 'Performance overview across your channels' : 'Welcome to Crosspost AI'}</p>
                 </div>
                 <div className="dashboard-header-actions">
                     {hasAccounts && (
-                        <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-3 items-stretch sm:items-center">
-                            {/* Removed dropdown selector in favor of horizontal pills below header */}
-
-                            <Link to="/dashboard/upload" className="w-full sm:w-auto">
-                                <button className="btn-primary-dash w-full sm:w-auto justify-center">
-                                    <Plus size={18} />
-                                    Upload Video
-                                </button>
-                            </Link>
-                        </div>
+                        <Link to="/dashboard/upload">
+                            <button className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-lg shadow-blue-900/20 active:scale-95">
+                                <Plus size={20} />
+                                <span>Upload Video</span>
+                            </button>
+                        </Link>
                     )}
                 </div>
             </div>
 
-            {/* ========== CONDITIONAL RENDERING FOR BODY ========== */}
-            {accounts.length > 0 ? (
+            {hasAccounts ? (
                 <>
-                    {/* Render Linked Account Cards */}
+                    {/* Channel Selector */}
                     {renderConnectedAccounts(accounts)}
 
-                    {/* Analytics Summary Cards */}
-                    <div className="analytics-cards-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
-                        <div className="analytics-card">
-                            <div className="analytics-card-header">
-                                <span className="analytics-card-label">Total Subscribers</span>
-                                <div className="analytics-card-icon subscribers">
-                                    <Users size={18} />
+                    {/* Stats Cards Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors shadow-sm">
+                            <div className="flex justify-between items-start">
+                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Subscribers</span>
+                                <div className="p-2 bg-red-500/10 text-red-500 rounded-lg">
+                                    <Users size={20} />
                                 </div>
                             </div>
-                            <div className="analytics-card-value">
-                                {insightsLoading ? <div className="value-shimmer" /> : formatNumber(analytics.subscribers)}
+                            <div className="mt-4 flex items-baseline gap-2">
+                                <span className="text-2xl font-bold text-white">
+                                    {insightsLoading ? '...' : formatNumber(analytics.subscribers)}
+                                </span>
                             </div>
-                            {analytics.subscribers > 0 ? (
-                                <div className="analytics-card-trend neutral">
-                                    <Users size={12} /> Across {accounts.filter(a => a.platform === 'youtube').length || 0} channel(s)
-                                </div>
-                            ) : (
-                                <div className="analytics-card-trend neutral">
-                                    <BarChart3 size={12} /> No data yet
-                                </div>
-                            )}
                         </div>
 
-                        <div className="analytics-card">
-                            <div className="analytics-card-header">
-                                <span className="analytics-card-label">Total Views</span>
-                                <div className="analytics-card-icon views">
-                                    <Eye size={18} />
+                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors shadow-sm">
+                            <div className="flex justify-between items-start">
+                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Views</span>
+                                <div className="p-2 bg-blue-500/10 text-blue-500 rounded-lg">
+                                    <Eye size={20} />
                                 </div>
                             </div>
-                            <div className="analytics-card-value">
-                                {insightsLoading ? <div className="value-shimmer" /> : formatNumber(analytics.views)}
+                            <div className="mt-4 flex items-baseline gap-2">
+                                <span className="text-2xl font-bold text-white">
+                                    {insightsLoading ? '...' : formatNumber(analytics.views)}
+                                </span>
                             </div>
-                            {analytics.views > 0 ? (
-                                <div className="analytics-card-trend neutral">
-                                    <Eye size={12} /> Lifetime views
-                                </div>
-                            ) : (
-                                <div className="analytics-card-trend neutral">
-                                    <BarChart3 size={12} /> No data yet
-                                </div>
-                            )}
                         </div>
 
-                        <div className="analytics-card">
-                            <div className="analytics-card-header">
-                                <span className="analytics-card-label">Total Videos</span>
-                                <div className="analytics-card-icon videos">
-                                    <Film size={18} />
+                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors shadow-sm">
+                            <div className="flex justify-between items-start">
+                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Videos</span>
+                                <div className="p-2 bg-emerald-500/10 text-emerald-500 rounded-lg">
+                                    <Film size={20} />
                                 </div>
                             </div>
-                            <div className="analytics-card-value">
-                                {insightsLoading ? <div className="value-shimmer" /> : formatNumber(analytics.videos)}
-                            </div>
-                            <div className="analytics-card-trend neutral">
-                                <BarChart3 size={12} /> {recentUploads.length} recent uploads
+                            <div className="mt-4 flex items-baseline gap-2">
+                                <span className="text-2xl font-bold text-white">
+                                    {insightsLoading ? '...' : formatNumber(analytics.videos)}
+                                </span>
                             </div>
                         </div>
 
                         <div 
-                            className="analytics-card cursor-pointer hover:scale-[1.02] hover:bg-white/5 transition-all duration-200 border hover:border-white/10"
+                            className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 cursor-pointer hover:border-blue-500/50 hover:bg-[#131c36] hover:scale-[1.02] transition-all group shadow-sm"
                             onClick={() => navigate('/dashboard/accounts')}
                         >
-                            <div className="analytics-card-header">
-                                <span className="analytics-card-label">Connected Accounts</span>
-                                <div className="analytics-card-icon accounts">
-                                    <Link2 size={18} />
+                            <div className="flex justify-between items-start">
+                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Connected Accounts</span>
+                                <div className="p-2 bg-orange-500/10 text-orange-500 rounded-lg group-hover:bg-orange-500/20 transition-colors">
+                                    <Link2 size={20} />
                                 </div>
                             </div>
-                            <div className="analytics-card-value">{analytics.connectedAccounts}</div>
-                            <div className="analytics-card-platforms">
-                                {['youtube', 'instagram', 'linkedin', 'facebook'].map(p => {
-                                    const count = accounts.filter(a => a.platform === p).length;
-                                    return count > 0 ? (
-                                        <span key={p} className="platform-mini-badge" title={`${count} ${p} account(s)`}>
-                                            {getPlatformIcon(p, 12)}
-                                        </span>
-                                    ) : null;
-                                })}
+                            <div className="mt-4 flex items-center justify-between">
+                                <span className="text-2xl font-bold text-white">{analytics.connectedAccounts}</span>
+                                <div className="flex -space-x-2">
+                                    {['youtube', 'instagram', 'linkedin', 'facebook'].map(p => {
+                                        const count = accounts.filter(a => a.platform === p).length;
+                                        return count > 0 ? (
+                                            <div key={p} className="w-7 h-7 rounded-full bg-gray-800 border-2 border-[#0f172a] flex items-center justify-center">
+                                                {getPlatformIcon(p, 12)}
+                                            </div>
+                                        ) : null;
+                                    })}
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Charts Section — only show when there's analytics data */}
+                    {/* Charts Grid */}
                     {hasAnalyticsData ? (
-                        <div className="charts-grid grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 w-full">
-                            {/* Views Over Time */}
-                            <div className="chart-card">
-                                <div className="chart-card-header">
-                                    <div className="chart-card-title">
-                                        <Eye size={16} />
-                                        <span>Views Over Time</span>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5">
+                                <div className="flex justify-between items-center mb-6">
+                                    <div className="flex items-center gap-2">
+                                        <Eye size={18} className="text-blue-500" />
+                                        <span className="font-semibold text-white">Views Over Time</span>
                                     </div>
-                                    <span className="chart-card-period">Last 30 days</span>
+                                    <span className="text-xs text-gray-500 bg-gray-900 px-2 py-1 rounded-md">Last 30 days</span>
                                 </div>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={240}>
+                                <div className="h-[240px]">
+                                    <ResponsiveContainer width="100%" height="100%">
                                         <AreaChart data={viewsData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
                                             <defs>
                                                 <linearGradient id="viewsGradient" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor="#5E6AD2" stopOpacity={0.3} />
-                                                    <stop offset="100%" stopColor="#5E6AD2" stopOpacity={0} />
+                                                    <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
+                                                    <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
                                                 </linearGradient>
                                             </defs>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                                            <XAxis dataKey="date" tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
-                                            <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                                            <XAxis dataKey="date" tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
+                                            <YAxis tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
                                             <Tooltip content={<CustomTooltip />} />
-                                            <Area type="monotone" dataKey="views" name="Views" stroke="#5E6AD2" strokeWidth={2} fill="url(#viewsGradient)" />
+                                            <Area type="monotone" dataKey="views" name="Views" stroke="#3b82f6" strokeWidth={2.5} fill="url(#viewsGradient)" />
                                         </AreaChart>
                                     </ResponsiveContainer>
                                 </div>
                             </div>
 
-                            {/* Subscriber Growth */}
-                            <div className="chart-card">
-                                <div className="chart-card-header">
-                                    <div className="chart-card-title">
-                                        <Users size={16} />
-                                        <span>Subscriber Growth</span>
+                            <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5">
+                                <div className="flex justify-between items-center mb-6">
+                                    <div className="flex items-center gap-2">
+                                        <Users size={18} className="text-emerald-500" />
+                                        <span className="font-semibold text-white">Subscriber Growth</span>
                                     </div>
-                                    <span className="chart-card-period">Last 30 days</span>
+                                    <span className="text-xs text-gray-500 bg-gray-900 px-2 py-1 rounded-md">Last 30 days</span>
                                 </div>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={240}>
+                                <div className="h-[240px]">
+                                    <ResponsiveContainer width="100%" height="100%">
                                         <AreaChart data={subscriberData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
                                             <defs>
                                                 <linearGradient id="subsGradient" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor="#33C689" stopOpacity={0.3} />
-                                                    <stop offset="100%" stopColor="#33C689" stopOpacity={0} />
+                                                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.15} />
+                                                    <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
                                                 </linearGradient>
                                             </defs>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                                            <XAxis dataKey="date" tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
-                                            <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                                            <XAxis dataKey="date" tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
+                                            <YAxis tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
                                             <Tooltip content={<CustomTooltip />} />
-                                            <Area type="monotone" dataKey="subscribers" name="Subscribers" stroke="#33C689" strokeWidth={2} fill="url(#subsGradient)" />
+                                            <Area type="monotone" dataKey="subscribers" name="Subscribers" stroke="#10b981" strokeWidth={2.5} fill="url(#subsGradient)" />
                                         </AreaChart>
                                     </ResponsiveContainer>
                                 </div>
                             </div>
-
-                            {/* Platform Performance */}
-                            <div className="chart-card chart-card-full lg:col-span-2">
-                                <div className="chart-card-header">
-                                    <div className="chart-card-title">
-                                        <BarChart3 size={16} />
-                                        <span>Platform Performance</span>
-                                    </div>
-                                    <span className="chart-card-period">Comparison</span>
-                                </div>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={240}>
-                                        <BarChart data={platformPerformanceData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                                            <XAxis dataKey="platform" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
-                                            <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
-                                            <Tooltip content={<CustomTooltip />} />
-                                            <Bar dataKey="views" name="Views" fill="#5E6AD2" radius={[6, 6, 0, 0]} barSize={42} />
-                                        </BarChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </div>
                         </div>
-                    ) : (
-                        <div className="charts-empty-state">
-                            <div className="charts-empty-icon"><BarChart3 size={28} /></div>
-                            <h3>No analytics data yet</h3>
-                            <p>Upload your first video to start tracking performance.</p>
-                            <Link to="/dashboard/upload">
-                                <button className="btn-primary-dash" style={{ fontSize: '0.85rem', padding: '0.5rem 1.2rem' }}>
-                                    <Plus size={16} /> Upload a Video
-                                </button>
+                    ) : null}
+
+                    {/* Recent Uploads */}
+                    <div className="bg-[#0f172a] border border-gray-800 rounded-2xl overflow-hidden shadow-sm">
+                        <div className="p-5 border-bottom border-gray-800 flex justify-between items-center">
+                            <div className="flex items-center gap-2">
+                                <Film size={18} className="text-gray-400" />
+                                <span className="font-semibold text-white">Recent Uploads</span>
+                            </div>
+                            <Link to="/dashboard/posts" className="text-sm font-medium text-blue-500 hover:text-blue-400 transition-colors flex items-center gap-1">
+                                View all <ArrowRight size={14} />
                             </Link>
                         </div>
-                    )}
-
-                    {/* Recent Uploads Table */}
-                    <div className="uploads-section">
-                        <div className="uploads-section-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                            <div className="uploads-section-title">
-                                <Film size={18} />
-                                <span>Recent Uploads</span>
-                            </div>
-                            <Link to="/dashboard/posts" className="uploads-see-all">
-                                View All <ArrowRight size={14} />
-                            </Link>
-                        </div>
-
+                        
                         {uploadsLoading ? (
-                            <div className="uploads-table-loading">
-                                {[1, 2, 3].map(i => (
-                                    <div key={i} className="upload-row-shimmer" />
-                                ))}
-                            </div>
+                            <div className="p-10 text-center text-gray-500">Loading uploads...</div>
                         ) : filteredUploads.length === 0 ? (
-                            <div className="uploads-empty">
-                                <div className="uploads-empty-icon"><Video size={28} /></div>
-                                <p>No uploads yet</p>
+                            <div className="p-12 text-center">
+                                <div className="inline-flex p-4 bg-gray-900 rounded-full text-gray-500 mb-4">
+                                    <Video size={24} />
+                                </div>
+                                <h3 className="text-white font-medium mb-1">No uploads yet</h3>
+                                <p className="text-gray-500 text-sm mb-6">Start by uploading your first video.</p>
                                 <Link to="/dashboard/upload">
-                                    <button className="btn-primary-dash" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
-                                        Upload Your First Video
+                                    <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                                        Upload Video
                                     </button>
                                 </Link>
                             </div>
                         ) : (
-                            <div className="uploads-table-wrapper w-full overflow-x-auto">
-                                <table className="uploads-table min-w-[800px] w-full">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left">
                                     <thead>
-                                        <tr>
-                                            <th className="th-thumb">Thumbnail</th>
-                                            <th>Title</th>
-                                            <th>Platform</th>
-                                            <th>Account</th>
-                                            <th>Upload Date</th>
-                                            <th>Status</th>
-                                            <th className="th-actions">Link</th>
+                                        <tr className="border-b border-gray-800">
+                                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Video</th>
+                                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Platform</th>
+                                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Date</th>
+                                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                                            <th className="px-5 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Link</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        {filteredUploads.map(upload => {
-                                            const uploadAccount = accounts.find(a => a.id === upload.account_id);
-                                            return (
-                                                <tr key={upload.id}>
-                                                    <td>
-                                                        <div className="table-thumb">
+                                    <tbody className="divide-y divide-gray-800">
+                                        {filteredUploads.map(upload => (
+                                            <tr key={upload.id} className="hover:bg-white/[0.02] transition-colors group">
+                                                <td className="px-5 py-4">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-12 h-8 rounded-md bg-gray-800 overflow-hidden flex-shrink-0">
                                                             {upload.thumbnail_url ? (
-                                                                <img src={upload.thumbnail_url} alt="" />
+                                                                <img src={upload.thumbnail_url} className="w-full h-full object-cover" alt="" />
                                                             ) : (
-                                                                <div className="table-thumb-placeholder"><Video size={14} /></div>
+                                                                <div className="w-full h-full flex items-center justify-center"><Video size={12} className="text-gray-600" /></div>
                                                             )}
                                                         </div>
-                                                    </td>
-                                                    <td>
-                                                        <div className="table-title">{upload.title || 'Untitled'}</div>
-                                                    </td>
-                                                    <td>
-                                                        <div className="table-platform">
-                                                            {getPlatformIcon(upload.platform, 14)}
-                                                            <span>{upload.platform ? upload.platform.charAt(0).toUpperCase() + upload.platform.slice(1) : '—'}</span>
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <span className="table-account">
-                                                            {uploadAccount?.account_name || uploadAccount?.channel_name || '—'}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <span className="table-date">
-                                                            {formatRelativeDate(upload.published_at || upload.created_at)}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <span className={`table-status-badge ${upload.status || 'published'}`}>
-                                                            {upload.status === 'published' && <CheckCircle2 size={10} />}
-                                                            {upload.status === 'scheduled' && <Clock size={10} />}
-                                                            {upload.status === 'failed' && <AlertCircle size={10} />}
-                                                            {upload.status || 'Published'}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <div className="table-actions">
-                                                            {upload.video_url && (
-                                                                <a href={upload.video_url} target="_blank" rel="noopener noreferrer" className="table-link-btn" title="Open">
-                                                                    <ExternalLink size={14} />
-                                                                </a>
-                                                            )}
-                                                            <button className="table-delete-btn" onClick={(e) => handleDeleteUpload(e, upload.id)} title="Remove">
-                                                                <Trash2 size={14} />
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
+                                                        <span className="text-sm font-medium text-gray-200 line-clamp-1">{upload.title || 'Untitled'}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-4">
+                                                    <div className="flex items-center gap-2">
+                                                        {getPlatformIcon(upload.platform, 14)}
+                                                        <span className="text-xs text-gray-400 capitalize">{upload.platform}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-4 text-xs text-gray-500">
+                                                    {formatRelativeDate(upload.published_at || upload.created_at)}
+                                                </td>
+                                                <td className="px-5 py-4">
+                                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide ${
+                                                        upload.status === 'published' ? 'bg-emerald-500/10 text-emerald-500' :
+                                                        upload.status === 'failed' ? 'bg-red-500/10 text-red-500' :
+                                                        'bg-blue-500/10 text-blue-500'
+                                                    }`}>
+                                                        <div className={`w-1 h-1 rounded-full ${
+                                                            upload.status === 'published' ? 'bg-emerald-500' :
+                                                            upload.status === 'failed' ? 'bg-red-500' :
+                                                            'bg-blue-500'
+                                                        }`} />
+                                                        {upload.status ? upload.status.toUpperCase() : 'PUBLISHED'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-5 py-4 text-right">
+                                                    {upload.video_url ? (
+                                                        <a href={upload.video_url} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-500 hover:text-white transition-colors inline-block">
+                                                            <ExternalLink size={16} />
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-gray-700">—</span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                             </div>
                         )}
-                    </div>
-
-                    {/* Connected Accounts Widget */}
-                    <div className="dashboard-bottom-row">
-                        <div className="widget-card">
-                            <div className="widget-title">
-                                Connected Accounts
-                                <Link to="/dashboard/accounts" style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--primary)', textDecoration: 'none' }}>MANAGE</Link>
-                            </div>
-                            <div className="account-list">
-                                {PLATFORMS.map(platform => {
-                                    const platformAccts = accounts.filter(a => a.platform === platform.id);
-                                    const isConnected = platformAccts.length > 0;
-                                    const isComingSoon = platform.status === 'coming_soon';
-                                    return (
-                                        <div key={platform.id} className="account-row">
-                                            <div className="account-info">
-                                                {getPlatformIcon(platform.id)}
-                                                <span style={{ textTransform: 'capitalize' }}>{platform.name}</span>
-                                                {platformAccts.length > 1 && (
-                                                    <span className="account-count-badge">{platformAccts.length}</span>
-                                                )}
-                                                {isComingSoon && !isConnected && (
-                                                    <span className="widget-coming-soon-pill">Soon</span>
-                                                )}
-                                            </div>
-                                            <div className={`status-dot ${isConnected ? 'dot-on' : 'dot-off'}`} />
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
                     </div>
                 </>
             ) : (
