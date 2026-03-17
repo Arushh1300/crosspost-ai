@@ -13,18 +13,6 @@ export const AuthProvider = ({ children }) => {
     useEffect(() => {
         // Check active session safely
         const checkSession = async () => {
-            let isResolved = false;
-            
-            // 3-second fallback timer in case Supabase API gets completely hung
-            const fallbackTimer = setTimeout(() => {
-                if (isResolved) return;
-                isResolved = true;
-                console.warn("[AuthContext] Session API check timed out after 3000ms. Defaulting to logged out state.");
-                setAuthError("Auth initialization timed out. Please refresh or try again.");
-                setUser(null);
-                setLoading(false);
-            }, 3000);
-
             try {
                 // If we are currently processing an OAuth callback, Supabase may temporarily hand
                 // us the third-party provider's identity. 
@@ -34,10 +22,7 @@ export const AuthProvider = ({ children }) => {
                     try {
                         const parsed = JSON.parse(preOAuthStr);
                         if (parsed?.user) {
-                            isResolved = true;
-                            clearTimeout(fallbackTimer);
                             setUser(parsed.user);
-                            setLoading(false);
                             return; // Skip fetching the temporary Google/Facebook user entirely
                         }
                     } catch (e) {
@@ -50,12 +35,7 @@ export const AuthProvider = ({ children }) => {
                 
                 if (sessionError || !sessionData?.session) {
                     if (sessionError) console.error("Session fetch error:", sessionError);
-                    if (!isResolved) {
-                        isResolved = true;
-                        clearTimeout(fallbackTimer);
-                        setUser(null);
-                        setLoading(false);
-                    }
+                    setUser(null);
                     return;
                 }
 
@@ -64,31 +44,18 @@ export const AuthProvider = ({ children }) => {
                 
                 if (userError) {
                     console.error("Auth user fetch error:", userError);
-                    if (!isResolved) {
-                        isResolved = true;
-                        clearTimeout(fallbackTimer);
-                        setAuthError(userError.message || "Could not securely verify user proxy. Please log in again.");
-                        setUser(null); // Boot user out if there is a fake payload
-                        setLoading(false);
-                    }
+                    setAuthError(userError.message || "Could not securely verify user proxy. Please log in again.");
+                    setUser(null); // Boot user out if there is a fake payload
                     return;
                 }
 
-                if (!isResolved) {
-                    isResolved = true;
-                    clearTimeout(fallbackTimer);
-                    setUser(userData?.user ?? null);
-                    setLoading(false);
-                }
+                setUser(userData?.user ?? null);
             } catch (err) {
                 console.error("Unexpected error checking session:", err);
-                if (!isResolved) {
-                    isResolved = true;
-                    clearTimeout(fallbackTimer);
-                    setAuthError(err.message || "An unexpected error occurred reading your session.");
-                    setUser(null); 
-                    setLoading(false);
-                }
+                setAuthError(err.message || "An unexpected error occurred reading your session.");
+                setUser(null); 
+            } finally {
+                setLoading(false);
             }
         };
 
