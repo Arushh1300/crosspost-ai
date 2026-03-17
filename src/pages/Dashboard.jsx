@@ -424,24 +424,65 @@ const Dashboard = () => {
     );
 
     const renderConnectedAccounts = (accs) => (
-        <div className="connected-channels-wrapper grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-            {accs.map(acc => (
-                <div key={acc.id} className="channel-card glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                    {acc.channel_thumbnail ? (
-                        <img src={acc.channel_thumbnail} alt={acc.channel_name || acc.account_name} style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                    ) : (
-                        <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {getPlatformIcon(acc.platform, 24)}
-                        </div>
-                    )}
+        <div className="connected-channels-wrapper mb-8">
+            <h2 className="text-lg font-semibold text-white mb-4">Your Channels</h2>
+            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                {/* All Accounts Option */}
+                <div 
+                    onClick={() => setSelectedAccountId('all')}
+                    className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all duration-200 ${
+                        selectedAccountId === 'all' 
+                            ? 'bg-blue-500/10 border-blue-500' 
+                            : 'bg-transparent border-gray-800 hover:bg-gray-900 border-opacity-50'
+                    }`}
+                >
+                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Users size={20} color="var(--text-muted)" />
+                    </div>
                     <div>
-                        <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-light)' }}>{acc.channel_name || acc.account_name || 'Channel'}</h3>
-                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-faint)', textTransform: 'capitalize' }}>
-                            {acc.platform} Connected
+                        <h3 className="text-base font-medium text-white m-0">All Accounts</h3>
+                        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                            Aggregate View
                         </p>
                     </div>
                 </div>
-            ))}
+
+                {accs.map(acc => {
+                    const isSelected = selectedAccountId === acc.id;
+                    return (
+                        <div 
+                            key={acc.id} 
+                            onClick={() => setSelectedAccountId(acc.id)}
+                            className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all duration-200 ${
+                                isSelected 
+                                    ? 'bg-blue-500/10 border-blue-500' 
+                                    : 'bg-transparent border-gray-800 hover:bg-gray-900 border-opacity-50'
+                            }`}
+                        >
+                            {acc.channel_thumbnail ? (
+                                <img src={acc.channel_thumbnail} alt={acc.channel_name || acc.account_name} className="w-12 h-12 rounded-full object-cover" />
+                            ) : (
+                                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    {getPlatformIcon(acc.platform, 24)}
+                                </div>
+                            )}
+                            <div>
+                                <h3 className="text-base font-medium text-white m-0">{acc.channel_name || acc.account_name || 'Channel'}</h3>
+                                <p className="text-sm capitalize mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                                    {acc.platform} Connected
+                                </p>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <Link to="/dashboard/accounts">
+                <button className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-2xl border border-dashed border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 hover:bg-gray-900/50 transition-all duration-200">
+                    <Plus size={18} />
+                    Add Channel
+                </button>
+            </Link>
         </div>
     );
 
