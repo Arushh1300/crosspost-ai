@@ -424,18 +424,18 @@ const Dashboard = () => {
     );
 
     const renderConnectedAccounts = (accs) => (
-        <div className="flex items-center gap-3 overflow-x-auto pb-1 mb-8 custom-scrollbar">
+        <div className="flex items-center gap-3 overflow-x-auto pb-2 mb-8 custom-scrollbar scroll-smooth">
             {/* All Accounts Pill */}
             <button
                 onClick={() => setSelectedAccountId('all')}
-                className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full border transition-all duration-200 ${
+                className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium whitespace-nowrap transition-all duration-200 ease-in-out hover:scale-[1.03] active:scale-[0.98] ${
                     selectedAccountId === 'all'
-                        ? 'bg-white/10 border-white/20 text-white shadow-lg'
-                        : 'bg-transparent border-gray-800 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                        ? 'bg-white/10 border-white/20 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)]'
+                        : 'bg-transparent border-gray-800 text-gray-400 hover:bg-white/5 hover:border-gray-700 hover:text-gray-200'
                 }`}
             >
                 <Users size={16} />
-                <span className="text-sm font-medium">All Accounts</span>
+                <span>All Accounts</span>
             </button>
 
             {/* Individual Account Pills */}
@@ -445,29 +445,29 @@ const Dashboard = () => {
                     <button
                         key={acc.id}
                         onClick={() => setSelectedAccountId(acc.id)}
-                        className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full border transition-all duration-200 ${
+                        className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium whitespace-nowrap transition-all duration-200 ease-in-out hover:scale-[1.03] active:scale-[0.98] ${
                             isSelected
-                                ? 'bg-white/10 border-white/20 text-white shadow-lg'
-                                : 'bg-transparent border-gray-800 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                                ? 'bg-white/10 border-white/20 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)]'
+                                : 'bg-transparent border-gray-800 text-gray-400 hover:bg-white/5 hover:border-gray-700 hover:text-gray-200'
                         }`}
                     >
                         {acc.channel_thumbnail ? (
-                            <img src={acc.channel_thumbnail} alt="" className="w-5 h-5 rounded-full object-cover" />
+                            <img src={acc.channel_thumbnail} alt="" className="w-6 h-6 rounded-full object-cover border border-white/10" />
                         ) : (
-                            getPlatformIcon(acc.platform, 16)
+                            <div className="w-6 h-6 rounded-full bg-gray-800 flex items-center justify-center">
+                                {getPlatformIcon(acc.platform, 14)}
+                            </div>
                         )}
-                        <span className="text-sm font-medium whitespace-nowrap">
-                            {acc.channel_name || acc.account_name || 'Channel'}
-                        </span>
+                        <span>{acc.channel_name || acc.account_name || 'Channel'}</span>
                     </button>
                 );
             })}
 
             {/* Add Channel Pill */}
-            <Link to="/dashboard/accounts" className="flex-shrink-0 ml-2">
-                <button className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-dashed border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 hover:bg-white/5 transition-all duration-200">
+            <Link to="/dashboard/accounts" className="flex-shrink-0 ml-1">
+                <button className="flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-gray-700 text-sm font-medium text-gray-400 whitespace-nowrap transition-all duration-200 ease-in-out hover:bg-white/5 hover:border-white/30 hover:text-white hover:scale-[1.03] active:scale-[0.98]">
                     <Plus size={16} />
-                    <span className="text-sm font-medium whitespace-nowrap">Add Channel</span>
+                    <span>Add Channel</span>
                 </button>
             </Link>
         </div>
@@ -478,13 +478,13 @@ const Dashboard = () => {
             {/* Header */}
             <div className="dashboard-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="dashboard-header-text">
-                    <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
-                    <p className="text-gray-400 mt-1">{hasAccounts ? 'Performance overview across your channels' : 'Welcome to Crosspost AI'}</p>
+                    <h1 className="text-2xl font-semibold text-white tracking-tight">Dashboard</h1>
+                    <p className="text-gray-400 mt-1 text-sm">{hasAccounts ? 'Performance overview across your channels' : 'Welcome to Crosspost AI'}</p>
                 </div>
                 <div className="dashboard-header-actions">
                     {hasAccounts && (
                         <Link to="/dashboard/upload">
-                            <button className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-semibold transition-all shadow-lg shadow-blue-900/20 active:scale-95">
+                            <button className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white px-5 py-2.5 rounded-xl font-semibold transition-all duration-200 shadow-lg shadow-blue-900/20 hover:scale-[1.03] active:scale-[0.98] hover:shadow-blue-500/20">
                                 <Plus size={20} />
                                 <span>Upload Video</span>
                             </button>
@@ -500,65 +500,65 @@ const Dashboard = () => {
 
                     {/* Stats Cards Row */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors shadow-sm">
+                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-white/10 hover:shadow-xl hover:shadow-black/50 transition-all duration-300 group hover:-translate-y-1">
                             <div className="flex justify-between items-start">
-                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Subscribers</span>
-                                <div className="p-2 bg-red-500/10 text-red-500 rounded-lg">
+                                <span className="text-sm font-medium text-gray-400 uppercase tracking-wider">Total Subscribers</span>
+                                <div className="p-2.5 bg-red-500/10 text-red-500 rounded-xl group-hover:bg-red-500/20 transition-colors">
                                     <Users size={20} />
                                 </div>
                             </div>
-                            <div className="mt-4 flex items-baseline gap-2">
-                                <span className="text-2xl font-bold text-white">
+                            <div className="mt-4">
+                                <span className="text-2xl font-bold text-white tracking-tight">
                                     {insightsLoading ? '...' : formatNumber(analytics.subscribers)}
                                 </span>
                             </div>
                         </div>
 
-                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors shadow-sm">
+                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-white/10 hover:shadow-xl hover:shadow-black/50 transition-all duration-300 group hover:-translate-y-1">
                             <div className="flex justify-between items-start">
-                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Views</span>
-                                <div className="p-2 bg-blue-500/10 text-blue-500 rounded-lg">
+                                <span className="text-sm font-medium text-gray-400 uppercase tracking-wider">Total Views</span>
+                                <div className="p-2.5 bg-blue-500/10 text-blue-500 rounded-xl group-hover:bg-blue-500/20 transition-colors">
                                     <Eye size={20} />
                                 </div>
                             </div>
-                            <div className="mt-4 flex items-baseline gap-2">
-                                <span className="text-2xl font-bold text-white">
+                            <div className="mt-4">
+                                <span className="text-2xl font-bold text-white tracking-tight">
                                     {insightsLoading ? '...' : formatNumber(analytics.views)}
                                 </span>
                             </div>
                         </div>
 
-                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-gray-700 transition-colors shadow-sm">
+                        <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-white/10 hover:shadow-xl hover:shadow-black/50 transition-all duration-300 group hover:-translate-y-1">
                             <div className="flex justify-between items-start">
-                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Videos</span>
-                                <div className="p-2 bg-emerald-500/10 text-emerald-500 rounded-lg">
+                                <span className="text-sm font-medium text-gray-400 uppercase tracking-wider">Total Videos</span>
+                                <div className="p-2.5 bg-emerald-500/10 text-emerald-500 rounded-xl group-hover:bg-emerald-500/20 transition-colors">
                                     <Film size={20} />
                                 </div>
                             </div>
-                            <div className="mt-4 flex items-baseline gap-2">
-                                <span className="text-2xl font-bold text-white">
+                            <div className="mt-4">
+                                <span className="text-2xl font-bold text-white tracking-tight">
                                     {insightsLoading ? '...' : formatNumber(analytics.videos)}
                                 </span>
                             </div>
                         </div>
 
                         <div 
-                            className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 cursor-pointer hover:border-blue-500/50 hover:bg-[#131c36] hover:scale-[1.02] transition-all group shadow-sm"
+                            className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 cursor-pointer hover:border-blue-500/50 hover:bg-[#131c36] transition-all duration-300 group hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-900/20 active:scale-[0.98]"
                             onClick={() => navigate('/dashboard/accounts')}
                         >
                             <div className="flex justify-between items-start">
-                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Connected Accounts</span>
-                                <div className="p-2 bg-orange-500/10 text-orange-500 rounded-lg group-hover:bg-orange-500/20 transition-colors">
+                                <span className="text-sm font-medium text-gray-400 uppercase tracking-wider">Connected Accounts</span>
+                                <div className="p-2.5 bg-orange-500/10 text-orange-500 rounded-xl group-hover:bg-orange-500/20 transition-colors">
                                     <Link2 size={20} />
                                 </div>
                             </div>
                             <div className="mt-4 flex items-center justify-between">
-                                <span className="text-2xl font-bold text-white">{analytics.connectedAccounts}</span>
+                                <span className="text-2xl font-bold text-white tracking-tight">{analytics.connectedAccounts}</span>
                                 <div className="flex -space-x-2">
                                     {['youtube', 'instagram', 'linkedin', 'facebook'].map(p => {
                                         const count = accounts.filter(a => a.platform === p).length;
                                         return count > 0 ? (
-                                            <div key={p} className="w-7 h-7 rounded-full bg-gray-800 border-2 border-[#0f172a] flex items-center justify-center">
+                                            <div key={p} className="w-7 h-7 rounded-full bg-gray-900 border-2 border-[#0f172a] group-hover:border-[#131c36] flex items-center justify-center transition-colors">
                                                 {getPlatformIcon(p, 12)}
                                             </div>
                                         ) : null;
@@ -571,13 +571,15 @@ const Dashboard = () => {
                     {/* Charts Grid */}
                     {hasAnalyticsData ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                            <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5">
+                            <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-white/5 transition-all duration-300 shadow-sm">
                                 <div className="flex justify-between items-center mb-6">
                                     <div className="flex items-center gap-2">
-                                        <Eye size={18} className="text-blue-500" />
+                                        <div className="p-1.5 bg-blue-500/10 text-blue-500 rounded-lg">
+                                            <Eye size={18} />
+                                        </div>
                                         <span className="font-semibold text-white">Views Over Time</span>
                                     </div>
-                                    <span className="text-xs text-gray-500 bg-gray-900 px-2 py-1 rounded-md">Last 30 days</span>
+                                    <span className="text-xs text-gray-500 bg-gray-900/50 px-2.5 py-1 rounded-full border border-gray-800">Last 30 days</span>
                                 </div>
                                 <div className="h-[240px]">
                                     <ResponsiveContainer width="100%" height="100%">
@@ -598,13 +600,15 @@ const Dashboard = () => {
                                 </div>
                             </div>
 
-                            <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5">
+                            <div className="bg-[#0f172a] border border-gray-800 rounded-2xl p-5 hover:border-white/5 transition-all duration-300 shadow-sm">
                                 <div className="flex justify-between items-center mb-6">
                                     <div className="flex items-center gap-2">
-                                        <Users size={18} className="text-emerald-500" />
+                                        <div className="p-1.5 bg-emerald-500/10 text-emerald-500 rounded-lg">
+                                            <Users size={18} />
+                                        </div>
                                         <span className="font-semibold text-white">Subscriber Growth</span>
                                     </div>
-                                    <span className="text-xs text-gray-500 bg-gray-900 px-2 py-1 rounded-md">Last 30 days</span>
+                                    <span className="text-xs text-gray-500 bg-gray-900/50 px-2.5 py-1 rounded-full border border-gray-800">Last 30 days</span>
                                 </div>
                                 <div className="h-[240px]">
                                     <ResponsiveContainer width="100%" height="100%">
