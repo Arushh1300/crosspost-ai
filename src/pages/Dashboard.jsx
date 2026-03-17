@@ -274,12 +274,12 @@ const Dashboard = () => {
     const getPlatformIcon = (platform, size = 14) => {
         const props = { size };
         switch (platform?.toLowerCase()) {
-            case 'youtube':   return <Youtube   {...props} color="#FF0000" />;
-            case 'facebook':  return <Facebook  {...props} color="#1877F2" />;
-            case 'linkedin':  return <Linkedin  {...props} color="#0A66C2" />;
+            case 'youtube': return <Youtube   {...props} color="#FF0000" />;
+            case 'facebook': return <Facebook  {...props} color="#1877F2" />;
+            case 'linkedin': return <Linkedin  {...props} color="#0A66C2" />;
             case 'instagram': return <Instagram {...props} color="#E4405F" />;
-            case 'twitter':   return <Twitter   {...props} color="#1DA1F2" />;
-            default:          return <Video     {...props} />;
+            case 'twitter': return <Twitter   {...props} color="#1DA1F2" />;
+            default: return <Video     {...props} />;
         }
     };
 
@@ -424,63 +424,50 @@ const Dashboard = () => {
     );
 
     const renderConnectedAccounts = (accs) => (
-        <div className="connected-channels-wrapper mb-8">
-            <h2 className="text-lg font-semibold text-white mb-4">Your Channels</h2>
-            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                {/* All Accounts Option */}
-                <div 
-                    onClick={() => setSelectedAccountId('all')}
-                    className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all duration-200 ${
-                        selectedAccountId === 'all' 
-                            ? 'bg-blue-500/10 border-blue-500' 
-                            : 'bg-transparent border-gray-800 hover:bg-gray-900 border-opacity-50'
-                    }`}
-                >
-                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Users size={20} color="var(--text-muted)" />
-                    </div>
-                    <div>
-                        <h3 className="text-base font-medium text-white m-0">All Accounts</h3>
-                        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
-                            Aggregate View
-                        </p>
-                    </div>
-                </div>
+        <div className="flex items-center gap-3 overflow-x-auto pb-2 mb-6 custom-scrollbar">
+            {/* All Accounts Pill */}
+            <button
+                onClick={() => setSelectedAccountId('all')}
+                className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full border transition-all duration-200 ${
+                    selectedAccountId === 'all'
+                        ? 'bg-white/10 border-white/20 text-white shadow-sm'
+                        : 'bg-transparent border-white/5 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                }`}
+            >
+                <Users size={16} />
+                <span className="text-sm font-medium">All Accounts</span>
+            </button>
 
-                {accs.map(acc => {
-                    const isSelected = selectedAccountId === acc.id;
-                    return (
-                        <div 
-                            key={acc.id} 
-                            onClick={() => setSelectedAccountId(acc.id)}
-                            className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all duration-200 ${
-                                isSelected 
-                                    ? 'bg-blue-500/10 border-blue-500' 
-                                    : 'bg-transparent border-gray-800 hover:bg-gray-900 border-opacity-50'
-                            }`}
-                        >
-                            {acc.channel_thumbnail ? (
-                                <img src={acc.channel_thumbnail} alt={acc.channel_name || acc.account_name} className="w-12 h-12 rounded-full object-cover" />
-                            ) : (
-                                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    {getPlatformIcon(acc.platform, 24)}
-                                </div>
-                            )}
-                            <div>
-                                <h3 className="text-base font-medium text-white m-0">{acc.channel_name || acc.account_name || 'Channel'}</h3>
-                                <p className="text-sm capitalize mt-0.5" style={{ color: 'var(--text-faint)' }}>
-                                    {acc.platform} Connected
-                                </p>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+            {/* Individual Account Pills */}
+            {accs.map(acc => {
+                const isSelected = selectedAccountId === acc.id;
+                return (
+                    <button
+                        key={acc.id}
+                        onClick={() => setSelectedAccountId(acc.id)}
+                        className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full border transition-all duration-200 ${
+                            isSelected
+                                ? 'bg-white/10 border-white/20 text-white shadow-sm'
+                                : 'bg-transparent border-white/5 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                        }`}
+                    >
+                        {acc.channel_thumbnail ? (
+                            <img src={acc.channel_thumbnail} alt="" className="w-5 h-5 rounded-full object-cover" />
+                        ) : (
+                            getPlatformIcon(acc.platform, 16)
+                        )}
+                        <span className="text-sm font-medium whitespace-nowrap">
+                            {acc.channel_name || acc.account_name || 'Channel'}
+                        </span>
+                    </button>
+                );
+            })}
 
-            <Link to="/dashboard/accounts">
-                <button className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-2xl border border-dashed border-gray-800 text-gray-400 hover:text-white hover:border-gray-600 hover:bg-gray-900/50 transition-all duration-200">
-                    <Plus size={18} />
-                    Add Channel
+            {/* Add Channel Pill */}
+            <Link to="/dashboard/accounts" className="flex-shrink-0 ml-1">
+                <button className="flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-white/10 text-gray-400 hover:text-white hover:border-white/30 hover:bg-white/5 transition-all duration-200">
+                    <Plus size={16} />
+                    <span className="text-sm font-medium whitespace-nowrap">Add Channel</span>
                 </button>
             </Link>
         </div>
@@ -497,38 +484,7 @@ const Dashboard = () => {
                 <div className="dashboard-header-actions">
                     {hasAccounts && (
                         <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-3 items-stretch sm:items-center">
-                            {/* Account Selector */}
-                            <div className="account-selector-wrapper">
-                                <button
-                                    className="account-selector-btn"
-                                    onClick={() => setDropdownOpen(!dropdownOpen)}
-                                >
-                                    {selectedOption.platform && getPlatformIcon(selectedOption.platform, 16)}
-                                    <span>{selectedOption.label}</span>
-                                    <ChevronDown size={14} className={`selector-chevron ${dropdownOpen ? 'open' : ''}`} />
-                                </button>
-                                {dropdownOpen && (
-                                    <>
-                                        <div className="selector-backdrop" onClick={() => setDropdownOpen(false)} />
-                                        <div className="account-selector-dropdown">
-                                            {accountOptions.map(opt => (
-                                                <button
-                                                    key={opt.id}
-                                                    className={`selector-option ${selectedAccountId === opt.id ? 'active' : ''}`}
-                                                    onClick={() => {
-                                                        setSelectedAccountId(opt.id);
-                                                        setDropdownOpen(false);
-                                                    }}
-                                                >
-                                                    {opt.platform && getPlatformIcon(opt.platform, 14)}
-                                                    <span>{opt.label}</span>
-                                                    {selectedAccountId === opt.id && <CheckCircle2 size={14} className="check-icon" />}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
+                            {/* Removed dropdown selector in favor of horizontal pills below header */}
 
                             <Link to="/dashboard/upload" className="w-full sm:w-auto">
                                 <button className="btn-primary-dash w-full sm:w-auto justify-center">
@@ -606,7 +562,10 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        <div className="analytics-card">
+                        <div 
+                            className="analytics-card cursor-pointer hover:scale-[1.02] hover:bg-white/5 transition-all duration-200 border hover:border-white/10"
+                            onClick={() => navigate('/dashboard/accounts')}
+                        >
                             <div className="analytics-card-header">
                                 <span className="analytics-card-label">Connected Accounts</span>
                                 <div className="analytics-card-icon accounts">
