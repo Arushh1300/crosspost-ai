@@ -1357,3 +1357,89 @@
     min-height: 120px;
     resize: vertical;
 }
+
+/* ---- Reconnect Banner ---- */
+/* Shown when a YouTube token refresh fails (session expired / revoked).    */
+/* Sits between the page header and the drop zone so it's immediately seen. */
+@keyframes slideBannerDown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.reconnect-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.9rem 1.2rem;
+    margin-bottom: 1.5rem;
+    border-radius: var(--radius-lg);
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    animation: slideBannerDown 0.25s ease-out;
+}
+
+.reconnect-banner-icon {
+    color: #f59e0b;
+    flex-shrink: 0;
+}
+
+.reconnect-banner-text {
+    flex: 1;
+    font-size: 0.875rem;
+    color: var(--text-main);
+    line-height: 1.45;
+}
+
+.reconnect-banner-text strong {
+    color: #f59e0b;
+}
+
+.reconnect-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.reconnect-banner-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.48rem 1rem;
+    border-radius: var(--radius-md);
+    background: #f59e0b;
+    color: #000;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+}
+
+.reconnect-banner-btn:hover {
+    background: #d97706;
+    transform: translateY(-1px);
+}
+
+.reconnect-banner-dismiss {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    background: transparent;
+    color: var(--text-faint);
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+}
+
+.reconnect-banner-dismiss:hover {
+    border-color: rgba(245, 158, 11, 0.5);
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.08);
+}

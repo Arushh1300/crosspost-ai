@@ -606,6 +606,51 @@
     border: 1px solid var(--border-color);
 }
 
+/* Clickable stat card variant — used for analytics / accounts navigation */
+.analytics-card-clickable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.analytics-card-clickable:hover {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px rgba(94, 106, 210, 0.2), 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.analytics-card-clickable:hover::before {
+    opacity: 1;
+}
+
+.analytics-card-clickable:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* "View Analytics →" shortcut button in uploads section header */
+.analytics-shortcut-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.85rem;
+    border-radius: var(--radius-full);
+    background: rgba(94, 106, 210, 0.08);
+    border: 1px solid rgba(94, 106, 210, 0.18);
+    color: var(--primary);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+}
+
+.analytics-shortcut-btn:hover {
+    background: rgba(94, 106, 210, 0.16);
+    border-color: rgba(94, 106, 210, 0.35);
+    transform: translateX(2px);
+}
+
+
 /* ---- Charts Grid ---- */
 .charts-grid {
     display: grid;

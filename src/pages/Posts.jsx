@@ -39,7 +39,7 @@ const Posts = () => {
         try {
             const { data, error: fetchError } = await supabase
                 .from('posts')
-                .select('id, user_id, title, video_url, platform, created_at')
+                .select('id, user_id, title, video_url, platform, channel_id, channel_name, created_at')
                 .eq('user_id', user.id)
                 .order('created_at', { ascending: false });
 
@@ -58,7 +58,12 @@ const Posts = () => {
 
     // ── Delete post ───────────────────────────────────────────────
     const deletePost = async (postId) => {
-        if (!window.confirm('Delete this post record?')) return;
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this post?\n\n' +
+            '\u26a0\ufe0f This will only remove the record from your dashboard.\n' +
+            'Your video will NOT be deleted from YouTube.'
+        );
+        if (!confirmed) return;
         try {
             const { error } = await supabase
                 .from('posts')
@@ -66,7 +71,7 @@ const Posts = () => {
                 .eq('id', postId);
             if (error) throw error;
             setPosts(prev => prev.filter(p => p.id !== postId));
-            showToast('Post deleted', 'success');
+            showToast('Post deleted from dashboard \u2705', 'success');
         } catch (err) {
             console.error('[Posts] deletePost error:', err);
             showToast('Failed to delete post', 'error');
@@ -228,7 +233,7 @@ const Posts = () => {
                                     <button
                                         className="post-delete-btn"
                                         onClick={() => deletePost(post.id)}
-                                        title="Delete"
+                                        title="Remove from dashboard only (video stays on YouTube)"
                                     >
                                         <Trash2 size={14} />
                                     </button>

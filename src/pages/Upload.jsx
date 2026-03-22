@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
     UploadCloud, X, FileVideo, ArrowRight, Loader2,
     CheckCircle2, AlertCircle, ExternalLink, Tag, Clock,
@@ -9,6 +9,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useYouTubeToken } from '../hooks/useYouTubeToken';
 import { PLATFORMS as RAW_PLATFORMS } from '../config/platforms';
 import './Upload.css';
 
@@ -16,10 +17,16 @@ import './Upload.css';
 const PLATFORMS = RAW_PLATFORMS.map(p => ({ ...p, label: p.name }));
 
 const Upload = () => {
-    const { user } = useAuth();
-    const { showToast } = useToast();
-    const fileInputRef = useRef(null);
-    const xhrRef = useRef(null);
+    const { user }       = useAuth();
+    const { showToast }  = useToast();
+    const navigate       = useNavigate();
+    const { getValidToken, refreshError, reconnectRequired } = useYouTubeToken();
+    const fileInputRef   = useRef(null);
+    const xhrRef         = useRef(null);
+
+    // Reconnect banner — set true when getValidToken returns null with reconnectRequired
+    const [showReconnectBanner, setShowReconnectBanner] = useState(false);
+    const [reconnectChannelName, setReconnectChannelName] = useState('');
 
     // Connected accounts from DB
     const [connectedAccounts, setConnectedAccounts] = useState([]);
@@ -155,59 +162,29 @@ const Upload = () => {
         return account?.id;
     };
 
-    // ---- Token Refresh ----
+    // ---- Token Refresh (secure — delegates to edge function via useYouTubeToken hook) ----
+    // Called reactively when YouTube returns 401 during an in-progress upload.
+    // Proactive validation before upload uses getValidToken() directly.
     const refreshYouTubeToken = async (accountId) => {
-        try {
-            // Get the account's refresh token
-            const account = connectedAccounts.find(a => a.id === accountId);
-            if (!account?.refresh_token) {
-                throw new Error('No refresh token available. Please reconnect your YouTube account.');
-            }
+        const account = connectedAccounts.find(a => a.id === accountId);
+        if (!account) throw new Error('Account not found.');
 
-            // Exchange refresh token for new access token using Google OAuth endpoint
-            const response = await fetch('https://oauth2.googleapis.com/token', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams({
-                    grant_type: 'refresh_token',
-                    refresh_token: account.refresh_token,
-                    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
-                    client_secret: import.meta.env.VITE_GOOGLE_CLIENT_SECRET || '',
-                }),
-            });
+        const newToken = await getValidToken(account);
 
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                console.error('Token refresh failed:', errData);
-                throw new Error('Token refresh failed. Please reconnect your YouTube account.');
-            }
-
-            const tokenData = await response.json();
-            const newAccessToken = tokenData.access_token;
-
-            // Update the token in Supabase
-            const { error: updateError } = await supabase
-                .from('connected_accounts')
-                .update({
-                    access_token: newAccessToken,
-                    token_refreshed_at: new Date().toISOString(),
-                })
-                .eq('id', accountId);
-
-            if (updateError) {
-                console.error('Failed to save refreshed token:', updateError);
-            }
-
-            // Update local state
-            setConnectedAccounts(prev =>
-                prev.map(a => a.id === accountId ? { ...a, access_token: newAccessToken } : a)
-            );
-
-            return newAccessToken;
-        } catch (err) {
-            console.error('Token refresh error:', err);
-            throw err;
+        if (!newToken) {
+            // reconnectRequired is now set on the hook — surface it
+            const name = getAccountDisplayName(account);
+            setReconnectChannelName(name);
+            setShowReconnectBanner(true);
+            throw new Error(`Token refresh failed for ${name}. Please reconnect.`);
         }
+
+        // Persist fresh token in local state so subsequent calls use it
+        setConnectedAccounts(prev =>
+            prev.map(a => a.id === accountId ? { ...a, access_token: newToken } : a)
+        );
+
+        return newToken;
     };
 
     // ---- File Handling ----
@@ -402,23 +379,49 @@ const Upload = () => {
         // Build all publish promises
         const publishPromises = [];
 
-        // YouTube — one upload per selected account
+        // YouTube — one upload per selected account, with proactive token validation
         if (activePlatformIds.includes('youtube')) {
-            selectedYouTubeAccounts.forEach(accId => {
+            for (const accId of selectedYouTubeAccounts) {
                 const account = connectedAccounts.find(a => a.id === accId);
-                if (account) {
-                    publishPromises.push(
-                        uploadToYouTube(account.access_token, tagArray, accId, false, `youtube_${accId}`)
-                            .catch(error => {
-                                console.error(`YouTube upload error (${accId}):`, error);
-                                setPlatformStatuses(prev => ({
-                                    ...prev,
-                                    [`youtube_${accId}`]: { status: 'failed', error: error.message, progress: 0 }
-                                }));
-                            })
-                    );
+                if (!account) continue;
+
+                // ── Proactive token check BEFORE starting upload ──────────────
+                const validToken = await getValidToken(account);
+
+                if (!validToken) {
+                    // Token refresh failed — show reconnect banner instead of
+                    // letting the upload start and fail mid-way
+                    const name = getAccountDisplayName(account);
+                    setReconnectChannelName(name);
+                    setShowReconnectBanner(true);
+                    setPlatformStatuses(prev => ({
+                        ...prev,
+                        [`youtube_${accId}`]: {
+                            status: 'failed',
+                            progress: 0,
+                            error: `Session expired for ${name}. Please reconnect your channel.`,
+                        },
+                    }));
+                    console.warn(`[Upload] Token refresh failed for ${name} — skipping upload.`);
+                    continue; // skip this account, try remaining ones
                 }
-            });
+
+                // ── Update local state so the fresh token is used downstream ─
+                setConnectedAccounts(prev =>
+                    prev.map(a => a.id === accId ? { ...a, access_token: validToken } : a)
+                );
+
+                publishPromises.push(
+                    uploadToYouTube(validToken, tagArray, accId, false, `youtube_${accId}`)
+                        .catch(error => {
+                            console.error(`YouTube upload error (${accId}):`, error);
+                            setPlatformStatuses(prev => ({
+                                ...prev,
+                                [`youtube_${accId}`]: { status: 'failed', error: error.message, progress: 0 }
+                            }));
+                        })
+                );
+            }
         }
 
         // Other platforms — single upload each
@@ -642,8 +645,17 @@ const Upload = () => {
             }
         }));
 
-        // Save to posts table — only columns that exist: user_id, title, video_url, platform
-        await savePostRecord({ platform: 'youtube', videoUrl });
+        // Save to posts table — includes channel_id + channel_name for dashboard display
+        console.log('[Upload] Selected channel for post record:', {
+            channel_id:   account?.channel_id,
+            channel_name: account?.channel_name,
+        });
+        await savePostRecord({
+            platform:     'youtube',
+            videoUrl,
+            channel_id:   account?.channel_id   ?? null,
+            channel_name: account?.channel_name  ?? account?.account_name ?? 'YouTube',
+        });
 
         showToast(`Video uploaded to ${channelName} and saved to history.`, 'success');
         return videoId;
@@ -775,9 +787,8 @@ const Upload = () => {
     };
 
     // ---- Save a post record to Supabase after successful upload ----
-    // Only inserts columns that actually exist in the DB:
-    //   user_id | title | video_url | platform
-    const savePostRecord = async ({ platform, videoUrl }) => {
+    // Inserts: user_id | title | video_url | platform | channel_id | channel_name
+    const savePostRecord = async ({ platform, videoUrl, channel_id = null, channel_name = null }) => {
         const userId = user?.id;
         if (!userId) {
             console.error('❌ savePostRecord: user.id is null — cannot insert post');
@@ -785,10 +796,13 @@ const Upload = () => {
         }
 
         const record = {
-            user_id: userId,
-            title:     title.trim() || 'Untitled',
-            video_url: videoUrl || null,
+            user_id:      userId,
+            title:        title.trim() || 'Untitled',
+            video_url:    videoUrl || null,
             platform,
+            // Channel attribution — saved so dashboard can show "YouTube • Channel Name"
+            channel_id:   channel_id   || null,
+            channel_name: channel_name || null,
         };
 
         console.log(`📝 Inserting post [${platform}]:`, record);
@@ -841,6 +855,33 @@ const Upload = () => {
                     <p>Upload once, publish everywhere.</p>
                 </div>
             </div>
+
+            {/* ── Reconnect Banner ── shown when a token refresh fails (session expired) */}
+            {showReconnectBanner && (
+                <div className="reconnect-banner">
+                    <AlertCircle size={18} className="reconnect-banner-icon" />
+                    <div className="reconnect-banner-text">
+                        <strong>YouTube session expired</strong>
+                        {reconnectChannelName && ` for ${reconnectChannelName}`}.
+                        {' '}Please reconnect your channel to continue uploading.
+                    </div>
+                    <div className="reconnect-banner-actions">
+                        <button
+                            className="reconnect-banner-btn"
+                            onClick={() => navigate('/dashboard/accounts')}
+                        >
+                            Reconnect Channel
+                        </button>
+                        <button
+                            className="reconnect-banner-dismiss"
+                            onClick={() => setShowReconnectBanner(false)}
+                            title="Dismiss"
+                        >
+                            <X size={14} />
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Step 1: File Drop Zone */}
             {viewState === 'IDLE' && (

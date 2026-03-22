@@ -165,7 +165,7 @@ const Dashboard = () => {
         try {
             const { data, error } = await supabase
                 .from('posts')
-                .select('id, user_id, title, video_url, platform, created_at')
+                .select('id, user_id, title, video_url, platform, channel_id, channel_name, created_at')
                 .eq('user_id', userId)
                 .order('created_at', { ascending: false })
                 .limit(10);
@@ -276,16 +276,20 @@ const Dashboard = () => {
     const handleDeleteUpload = async (e, id) => {
         e.preventDefault();
         e.stopPropagation();
-        if (window.confirm('Remove this upload record?')) {
-            try {
-                const { error } = await supabase.from('posts').delete().eq('id', id);
-                if (error) throw error;
-                setRecentUploads(prev => prev.filter(u => u.id !== id));
-                showToast('Upload record removed', 'success');
-            } catch (err) {
-                console.error('Error deleting upload:', err);
-                showToast('Failed to delete upload', 'error');
-            }
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this post?\n\n' +
+            '\u26a0\ufe0f This will only remove the record from your dashboard.\n' +
+            'Your video will NOT be deleted from YouTube.'
+        );
+        if (!confirmed) return;
+        try {
+            const { error } = await supabase.from('posts').delete().eq('id', id);
+            if (error) throw error;
+            setRecentUploads(prev => prev.filter(u => u.id !== id));
+            showToast('Post deleted from dashboard \u2705', 'success');
+        } catch (err) {
+            console.error('Error deleting upload:', err);
+            showToast('Failed to delete post', 'error');
         }
     };
 
@@ -473,9 +477,16 @@ const Dashboard = () => {
                     {/* Render Linked Account Cards */}
                     {renderConnectedAccounts(accounts)}
 
-                    {/* Analytics Summary Cards */}
+                    {/* Analytics Summary Cards — each card is a shortcut to /dashboard/analytics */}
                     <div className="analytics-cards-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
-                        <div className="analytics-card">
+                        <div
+                            className="analytics-card analytics-card-clickable"
+                            onClick={() => navigate('/dashboard/analytics')}
+                            title="View Analytics"
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={e => e.key === 'Enter' && navigate('/dashboard/analytics')}
+                        >
                             <div className="analytics-card-header">
                                 <span className="analytics-card-label">Total Subscribers</span>
                                 <div className="analytics-card-icon subscribers">
@@ -496,7 +507,14 @@ const Dashboard = () => {
                             )}
                         </div>
 
-                        <div className="analytics-card">
+                        <div
+                            className="analytics-card analytics-card-clickable"
+                            onClick={() => navigate('/dashboard/analytics')}
+                            title="View Analytics"
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={e => e.key === 'Enter' && navigate('/dashboard/analytics')}
+                        >
                             <div className="analytics-card-header">
                                 <span className="analytics-card-label">Total Views</span>
                                 <div className="analytics-card-icon views">
@@ -517,7 +535,14 @@ const Dashboard = () => {
                             )}
                         </div>
 
-                        <div className="analytics-card">
+                        <div
+                            className="analytics-card analytics-card-clickable"
+                            onClick={() => navigate('/dashboard/analytics')}
+                            title="View Analytics"
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={e => e.key === 'Enter' && navigate('/dashboard/analytics')}
+                        >
                             <div className="analytics-card-header">
                                 <span className="analytics-card-label">Total Videos</span>
                                 <div className="analytics-card-icon videos">
@@ -532,7 +557,14 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        <div className="analytics-card">
+                        <div
+                            className="analytics-card analytics-card-clickable"
+                            onClick={() => navigate('/dashboard/accounts')}
+                            title="Manage Accounts"
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={e => e.key === 'Enter' && navigate('/dashboard/accounts')}
+                        >
                             <div className="analytics-card-header">
                                 <span className="analytics-card-label">Connected Accounts</span>
                                 <div className="analytics-card-icon accounts">
@@ -598,9 +630,20 @@ const Dashboard = () => {
                         <Film size={18} />
                         <span>Recent Uploads</span>
                     </div>
-                    <Link to="/dashboard/posts" className="uploads-see-all">
-                        View All <ArrowRight size={14} />
-                    </Link>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                        <button
+                            className="analytics-shortcut-btn"
+                            onClick={() => navigate('/dashboard/analytics')}
+                            title="Open Analytics"
+                        >
+                            <BarChart3 size={13} />
+                            View Analytics
+                            <ArrowRight size={12} />
+                        </button>
+                        <Link to="/dashboard/posts" className="uploads-see-all">
+                            All Posts <ArrowRight size={14} />
+                        </Link>
+                    </div>
                 </div>
 
                 {uploadsLoading ? (
@@ -639,11 +682,27 @@ const Dashboard = () => {
                                         <td>
                                             <div className="table-platform">
                                                 {getPlatformIcon(upload.platform, 14)}
-                                                <span>
-                                                    {upload.platform
-                                                        ? upload.platform.charAt(0).toUpperCase() + upload.platform.slice(1)
-                                                        : '—'}
-                                                </span>
+                                                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                                                    <span>
+                                                        {upload.platform
+                                                            ? upload.platform.charAt(0).toUpperCase() + upload.platform.slice(1)
+                                                            : '—'}
+                                                    </span>
+                                                    {upload.channel_name && (
+                                                        <span style={{
+                                                            fontSize: '0.72rem',
+                                                            color: 'var(--text-faint)',
+                                                            marginTop: '1px',
+                                                            fontWeight: 400,
+                                                            maxWidth: '130px',
+                                                            overflow: 'hidden',
+                                                            textOverflow: 'ellipsis',
+                                                            whiteSpace: 'nowrap',
+                                                        }}>
+                                                            {upload.channel_name}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </td>
                                         <td>
@@ -667,7 +726,7 @@ const Dashboard = () => {
                                                 <button
                                                     className="table-delete-btn"
                                                     onClick={(e) => handleDeleteUpload(e, upload.id)}
-                                                    title="Remove"
+                                                    title="Remove from dashboard only (video stays on YouTube)"
                                                 >
                                                     <Trash2 size={14} />
                                                 </button>
