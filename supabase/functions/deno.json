@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "deno.ns", "deno.window"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true
+  },
+  "imports": {
+    "std/": "https://deno.land/std@0.168.0/",
+    "esm:supabase": "https://esm.sh/@supabase/supabase-js@2"
+  }
+}

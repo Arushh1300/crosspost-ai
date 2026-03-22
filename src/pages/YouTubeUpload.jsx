@@ -1,48 +1,53 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    UploadCloud, X, FileVideo, Youtube, ArrowRight, Loader2,
-    CheckCircle2, AlertCircle, ExternalLink, Tag, Lock, Globe, EyeOff
+    UploadCloud, X, FileVideo, Youtube, ArrowRight,
+    CheckCircle2, AlertCircle, ExternalLink, Tag, Lock,
+    Globe, EyeOff, ChevronDown, RefreshCw, Users
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useYouTubeToken } from '../hooks/useYouTubeToken';
 import './YouTubeUpload.css';
 
 const PRIVACY_OPTIONS = [
-    { value: 'public', label: 'Public', icon: Globe, desc: 'Anyone can search for and view' },
-    { value: 'unlisted', label: 'Unlisted', icon: EyeOff, desc: 'Anyone with the link can view' },
-    { value: 'private', label: 'Private', icon: Lock, desc: 'Only you can view' },
+    { value: 'public',    label: 'Public',    icon: Globe,   desc: 'Anyone can search for and view' },
+    { value: 'unlisted',  label: 'Unlisted',  icon: EyeOff,  desc: 'Anyone with the link can view' },
+    { value: 'private',   label: 'Private',   icon: Lock,    desc: 'Only you can view' },
 ];
 
 const YouTubeUpload = () => {
-    const { user } = useAuth();
-    const { showToast } = useToast();
+    const { user }       = useAuth();
+    const { showToast }  = useToast();
+    const { getValidToken, refreshError, reconnectRequired } = useYouTubeToken();
     const fileInputRef = useRef(null);
 
-    // YouTube account state
-    const [ytAccount, setYtAccount] = useState(null);
-    const [accountLoading, setAccountLoading] = useState(true);
+    // ── Channel state ──────────────────────────────────────────────────────────
+    const [channels, setChannels]               = useState([]);
+    const [selectedChannel, setSelectedChannel] = useState(null);
+    const [channelsLoading, setChannelsLoading] = useState(true);
+    const [channelDropdownOpen, setChannelDropdownOpen] = useState(false);
 
-    // File state
-    const [file, setFile] = useState(null);
-    const [viewState, setViewState] = useState('IDLE'); // IDLE, FORM, UPLOADING, SUCCESS, ERROR
+    // ── File + view state ──────────────────────────────────────────────────────
+    const [file, setFile]         = useState(null);
+    const [viewState, setViewState] = useState('IDLE'); // IDLE | FORM | UPLOADING | SUCCESS | ERROR
 
-    // Form state
-    const [title, setTitle] = useState('');
+    // ── Form state ─────────────────────────────────────────────────────────────
+    const [title, setTitle]             = useState('');
     const [description, setDescription] = useState('');
-    const [tags, setTags] = useState('');
-    const [privacy, setPrivacy] = useState('private');
+    const [tags, setTags]               = useState('');
+    const [privacy, setPrivacy]         = useState('private');
 
-    // Upload state
+    // ── Upload state ───────────────────────────────────────────────────────────
     const [uploadProgress, setUploadProgress] = useState(0);
     const [uploadedVideoId, setUploadedVideoId] = useState(null);
-    const [uploadError, setUploadError] = useState(null);
+    const [uploadError, setUploadError]       = useState(null);
     const xhrRef = useRef(null);
 
-    // Load connected YouTube account
+    // ── Load all connected YouTube channels for this user ──────────────────────
     useEffect(() => {
-        const loadYtAccount = async () => {
+        const loadChannels = async () => {
             if (!user) return;
             try {
                 const { data, error } = await supabase
@@ -50,85 +55,79 @@ const YouTubeUpload = () => {
                     .select('*')
                     .eq('user_id', user.id)
                     .eq('platform', 'youtube')
-                    .maybeSingle();
+                    .order('created_at', { ascending: true });
 
                 if (error) throw error;
-                setYtAccount(data);
+
+                const rows = data ?? [];
+                setChannels(rows);
+                // Auto-select first channel
+                if (rows.length > 0) setSelectedChannel(rows[0]);
             } catch (err) {
-                console.error('Error loading YouTube account:', err);
+                console.error('[YouTubeUpload] Error loading channels:', err);
+                showToast('Failed to load YouTube channels', 'error');
             } finally {
-                setAccountLoading(false);
+                setChannelsLoading(false);
             }
         };
-        loadYtAccount();
+        loadChannels();
     }, [user]);
 
-    // Cleanup on unmount
+    // Cleanup XHR on unmount
+    useEffect(() => () => xhrRef.current?.abort(), []);
+
+    // Close dropdown when clicking outside
     useEffect(() => {
-        return () => {
-            if (xhrRef.current) {
-                xhrRef.current.abort();
+        const handler = (e) => {
+            if (!e.target.closest('.yt-channel-selector')) {
+                setChannelDropdownOpen(false);
             }
         };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
     }, []);
 
-    // File selection handlers
-    const handleDragOver = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-    };
+    // ── File handlers ──────────────────────────────────────────────────────────
+    const handleDragOver = (e) => { e.preventDefault(); e.stopPropagation(); };
 
     const handleDrop = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const files = e.dataTransfer.files;
-        if (files && files[0]) {
-            selectFile(files[0]);
-        }
+        e.preventDefault(); e.stopPropagation();
+        const f = e.dataTransfer.files?.[0];
+        if (f) selectFile(f);
     };
 
     const handleFileSelect = (e) => {
-        if (e.target.files && e.target.files[0]) {
-            selectFile(e.target.files[0]);
-        }
+        const f = e.target.files?.[0];
+        if (f) selectFile(f);
     };
 
-    const selectFile = (selectedFile) => {
-        if (!selectedFile.type.startsWith('video/')) {
+    const selectFile = (f) => {
+        if (!f.type.startsWith('video/')) {
             showToast('Please select a video file', 'error');
             return;
         }
-        setFile(selectedFile);
+        setFile(f);
         setViewState('FORM');
         setUploadError(null);
         setUploadedVideoId(null);
-
-        // Auto-fill title from filename (strip extension)
-        const nameWithoutExtension = selectedFile.name.replace(/\.[^/.]+$/, '');
-        setTitle(nameWithoutExtension);
+        setTitle(f.name.replace(/\.[^/.]+$/, ''));
     };
 
     const removeFile = () => {
         setFile(null);
         setViewState('IDLE');
-        setTitle('');
-        setDescription('');
-        setTags('');
-        setPrivacy('private');
-        setUploadProgress(0);
-        setUploadError(null);
-        setUploadedVideoId(null);
+        setTitle(''); setDescription(''); setTags(''); setPrivacy('private');
+        setUploadProgress(0); setUploadError(null); setUploadedVideoId(null);
     };
 
-    // YouTube Resumable Upload
+    // ── Upload ─────────────────────────────────────────────────────────────────
     const handleUpload = async () => {
         if (!file || !title.trim()) {
             showToast('Please provide a title for your video', 'error');
             return;
         }
-
-        if (!ytAccount?.access_token) {
-            showToast('YouTube account not connected', 'error');
+        if (!selectedChannel) {
+            showToast('Please select a YouTube channel', 'error');
             return;
         }
 
@@ -136,36 +135,39 @@ const YouTubeUpload = () => {
         setUploadProgress(0);
         setUploadError(null);
 
-        const accessToken = ytAccount.access_token;
+        // ── Get a guaranteed-fresh access token ──────────────────────────────
+        const accessToken = await getValidToken(selectedChannel);
+        if (!accessToken) {
+            const msg = reconnectRequired
+                ? 'Your YouTube authorization has expired. Please reconnect your channel.'
+                : refreshError ?? 'Could not obtain a valid YouTube token.';
+            setUploadError(msg);
+            setViewState('ERROR');
+            return;
+        }
 
-        // Parse tags string into array
-        const tagArray = tags
-            .split(',')
-            .map(t => t.trim())
-            .filter(t => t.length > 0);
+        const tagArray = tags.split(',').map(t => t.trim()).filter(Boolean);
 
-        // Step 1: Initiate resumable upload session
         const metadata = {
             snippet: {
-                title: title.trim(),
+                title:       title.trim(),
                 description: description.trim(),
-                tags: tagArray.length > 0 ? tagArray : undefined,
-                categoryId: '22', // People & Blogs
+                tags:        tagArray.length > 0 ? tagArray : undefined,
+                categoryId:  '22', // People & Blogs
             },
-            status: {
-                privacyStatus: privacy,
-            },
+            status: { privacyStatus: privacy },
         };
 
         try {
+            // ── Step 1: Initiate resumable upload session ────────────────────
             const initResponse = await fetch(
                 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
                 {
                     method: 'POST',
                     headers: {
-                        Authorization: `Bearer ${accessToken}`,
-                        'Content-Type': 'application/json; charset=UTF-8',
-                        'X-Upload-Content-Length': file.size,
+                        Authorization:           `Bearer ${accessToken}`,
+                        'Content-Type':          'application/json; charset=UTF-8',
+                        'X-Upload-Content-Length': String(file.size),
                         'X-Upload-Content-Type': file.type,
                     },
                     body: JSON.stringify(metadata),
@@ -174,181 +176,134 @@ const YouTubeUpload = () => {
 
             if (!initResponse.ok) {
                 const errorData = await initResponse.json().catch(() => ({}));
-                console.error('YouTube upload init error:', initResponse.status, errorData);
-
-                if (initResponse.status === 401) {
-                    setUploadError('YouTube token expired. Please reconnect your account.');
-                } else if (initResponse.status === 403) {
+                const status    = initResponse.status;
+                if (status === 401) {
+                    setUploadError('YouTube token expired. Please reconnect your channel.');
+                } else if (status === 403) {
                     const reason = errorData?.error?.errors?.[0]?.reason;
-                    if (reason === 'quotaExceeded') {
-                        setUploadError('YouTube API daily quota exceeded. Try again tomorrow.');
-                    } else {
-                        setUploadError('Access denied. Check your YouTube permissions.');
-                    }
+                    setUploadError(
+                        reason === 'quotaExceeded'
+                            ? 'YouTube API daily quota exceeded. Try again tomorrow.'
+                            : 'Access denied. Check your YouTube channel permissions.'
+                    );
                 } else {
-                    setUploadError(errorData?.error?.message || 'Failed to start upload');
+                    setUploadError(errorData?.error?.message ?? 'Failed to start upload.');
                 }
                 setViewState('ERROR');
                 return;
             }
 
-            // Get the resumable upload URI from the Location header
             const uploadUri = initResponse.headers.get('Location');
             if (!uploadUri) {
-                setUploadError('Failed to get upload URI from YouTube');
+                setUploadError('Failed to get upload URI from YouTube.');
                 setViewState('ERROR');
                 return;
             }
 
-            // Step 2: Upload the file with progress tracking via XHR
-            await uploadFileWithProgress(uploadUri, accessToken);
+            // ── Step 2: Upload with XHR for progress tracking ────────────────
+            await uploadWithProgress(uploadUri);
 
-        } catch (error) {
-            console.error('YouTube upload error:', error);
-            setUploadError('An unexpected error occurred during upload');
+        } catch (err) {
+            console.error('[YouTubeUpload] Upload error:', err);
+            setUploadError('An unexpected error occurred during upload.');
             setViewState('ERROR');
         }
     };
 
-    const uploadFileWithProgress = (uploadUri, accessToken) => {
-        return new Promise((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhrRef.current = xhr;
+    const uploadWithProgress = (uploadUri) =>
+        new Promise((resolve) => {
+            const xhr       = new XMLHttpRequest();
+            xhrRef.current  = xhr;
 
             xhr.open('PUT', uploadUri, true);
             xhr.setRequestHeader('Content-Type', file.type);
 
-            // Track upload progress
-            xhr.upload.onprogress = (event) => {
-                if (event.lengthComputable) {
-                    const percentComplete = Math.round((event.loaded / event.total) * 100);
-                    setUploadProgress(percentComplete);
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) {
+                    setUploadProgress(Math.round((e.loaded / e.total) * 100));
                 }
             };
 
             xhr.onload = async () => {
                 xhrRef.current = null;
-
                 if (xhr.status >= 200 && xhr.status < 300) {
                     try {
-                        const responseData = JSON.parse(xhr.responseText);
-                        const videoId = responseData.id;
+                        const data    = JSON.parse(xhr.responseText);
+                        const videoId = data.id;
                         setUploadedVideoId(videoId);
-
-                        // Save to database
-                        await saveUploadedVideo(videoId, responseData);
-
+                        await saveVideoRecord(videoId);
                         setViewState('SUCCESS');
-                        showToast('Video uploaded to YouTube successfully!', 'success');
-                    } catch (parseError) {
-                        console.error('Error parsing upload response:', parseError);
-                        setUploadError('Upload completed but failed to process response');
+                        showToast('Video uploaded to YouTube!', 'success');
+                    } catch {
+                        setUploadError('Upload completed but failed to parse response.');
                         setViewState('ERROR');
                     }
                 } else {
-                    let errorMsg = 'Upload failed';
+                    let msg = 'Upload failed.';
                     try {
-                        const errorData = JSON.parse(xhr.responseText);
-                        errorMsg = errorData?.error?.message || errorMsg;
-                        if (xhr.status === 401) {
-                            errorMsg = 'YouTube token expired. Please reconnect your account.';
-                        } else if (xhr.status === 403) {
-                            errorMsg = 'YouTube API quota exceeded. Try again later.';
-                        }
-                    } catch (e) { /* ignore parse errors */ }
-                    setUploadError(errorMsg);
+                        const err = JSON.parse(xhr.responseText);
+                        msg = err?.error?.message ?? msg;
+                        if (xhr.status === 401) msg = 'YouTube token expired. Please reconnect your channel.';
+                        if (xhr.status === 403) msg = 'YouTube API quota exceeded. Try again later.';
+                    } catch { /* ignore */ }
+                    setUploadError(msg);
                     setViewState('ERROR');
                 }
                 resolve();
             };
 
-            xhr.onerror = () => {
-                xhrRef.current = null;
-                setUploadError('Network error during upload');
-                setViewState('ERROR');
-                resolve();
-            };
-
-            xhr.onabort = () => {
-                xhrRef.current = null;
-                setUploadError('Upload was cancelled');
-                setViewState('ERROR');
-                resolve();
-            };
+            xhr.onerror  = () => { xhrRef.current = null; setUploadError('Network error during upload.'); setViewState('ERROR'); resolve(); };
+            xhr.onabort  = () => { xhrRef.current = null; setUploadError('Upload was cancelled.');        setViewState('ERROR'); resolve(); };
 
             xhr.send(file);
         });
-    };
 
-    const saveUploadedVideo = async (videoId, responseData) => {
+    const saveVideoRecord = async (videoId) => {
         try {
-            const { error } = await supabase
-                .from('uploaded_videos')
-                .insert({
-                    user_id: user.id,
-                    platform: 'youtube',
-                    video_id: videoId,
-                    title: title.trim(),
-                    description: description.trim(),
-                    privacy_status: privacy,
-                    video_url: `https://www.youtube.com/watch?v=${videoId}`,
-                    uploaded_at: new Date().toISOString(),
-                });
-
-            if (error) {
-                console.error('Error saving video to database:', error);
-                // Don't fail the whole upload for a DB save error
-            }
+            await supabase.from('uploaded_videos').insert({
+                user_id:        user.id,
+                platform:       'youtube',
+                channel_id:     selectedChannel?.channel_id,
+                video_id:       videoId,
+                title:          title.trim(),
+                description:    description.trim(),
+                privacy_status: privacy,
+                video_url:      `https://www.youtube.com/watch?v=${videoId}`,
+                uploaded_at:    new Date().toISOString(),
+            });
         } catch (err) {
-            console.error('Unexpected error saving video info:', err);
+            // Non-fatal — the video is on YouTube; the DB record is secondary
+            console.error('[YouTubeUpload] Failed to save video record:', err);
         }
     };
 
-    const cancelUpload = () => {
-        if (xhrRef.current) {
-            xhrRef.current.abort();
-        }
-    };
+    const cancelUpload  = () => xhrRef.current?.abort();
+    const resetForm     = () => { removeFile(); setChannelDropdownOpen(false); };
 
-    const resetForm = () => {
-        setFile(null);
-        setViewState('IDLE');
-        setTitle('');
-        setDescription('');
-        setTags('');
-        setPrivacy('private');
-        setUploadProgress(0);
-        setUploadError(null);
-        setUploadedVideoId(null);
-    };
-
-    // Loading state
-    if (accountLoading) {
+    // ── Render ─────────────────────────────────────────────────────────────────
+    if (channelsLoading) {
         return (
             <div className="yt-upload-wrapper">
-                <div className="yt-upload-loading">Loading...</div>
+                <div className="yt-upload-loading">
+                    <RefreshCw size={20} className="spin-icon" />
+                    Loading channels…
+                </div>
             </div>
         );
     }
 
-    // Not connected state
-    if (!ytAccount) {
+    if (channels.length === 0) {
         return (
             <div className="yt-upload-wrapper">
                 <div className="yt-upload-header">
-                    <div className="yt-upload-header-icon">
-                        <Youtube size={24} color="#FF0000" />
-                    </div>
+                    <div className="yt-upload-header-icon"><Youtube size={24} color="#FF0000" /></div>
                     <h1>Upload to YouTube</h1>
-                    <p>Publish videos directly to your YouTube channel</p>
+                    <p>Publish videos directly to your YouTube channels</p>
                 </div>
-
                 <div className="yt-upload-not-connected">
-                    <div className="yt-nc-icon-ring">
-                        <Youtube size={36} />
-                    </div>
-                    <h3>Connect your YouTube channel to upload videos.</h3>
-                    <p>Link your Google account to start uploading videos directly from Crosspost AI.</p>
+                    <div className="yt-nc-icon-ring"><Youtube size={36} /></div>
+                    <h3>Connect a YouTube channel to start uploading.</h3>
+                    <p>Link your Google account to publish videos directly from CrossPost AI.</p>
                     <Link to="/dashboard/accounts">
                         <button className="btn-connect-yt">
                             <Youtube size={18} />
@@ -364,11 +319,68 @@ const YouTubeUpload = () => {
         <div className="yt-upload-wrapper">
             {/* Header */}
             <div className="yt-upload-header">
-                <div className="yt-upload-header-icon">
-                    <Youtube size={24} color="#FF0000" />
-                </div>
+                <div className="yt-upload-header-icon"><Youtube size={24} color="#FF0000" /></div>
                 <h1>Upload to YouTube</h1>
                 <p>Publish videos directly to your YouTube channel</p>
+            </div>
+
+            {/* Channel Selector — always visible */}
+            <div className="yt-channel-selector">
+                <label className="yt-channel-label">
+                    <Users size={14} />
+                    Upload to
+                </label>
+                <div
+                    className={`yt-channel-dropdown-trigger ${channelDropdownOpen ? 'open' : ''}`}
+                    onClick={() => setChannelDropdownOpen(o => !o)}
+                >
+                    {selectedChannel ? (
+                        <div className="yt-channel-selected-info">
+                            {selectedChannel.channel_thumbnail ? (
+                                <img
+                                    src={selectedChannel.channel_thumbnail}
+                                    alt={selectedChannel.channel_name}
+                                    className="yt-channel-thumb"
+                                />
+                            ) : (
+                                <div className="yt-channel-thumb-placeholder">
+                                    <Youtube size={14} />
+                                </div>
+                            )}
+                            <span className="yt-channel-name">
+                                {selectedChannel.channel_name ?? 'YouTube Channel'}
+                            </span>
+                        </div>
+                    ) : (
+                        <span className="yt-channel-placeholder">Select a channel…</span>
+                    )}
+                    <ChevronDown size={16} className={`yt-chevron ${channelDropdownOpen ? 'rotated' : ''}`} />
+                </div>
+
+                {channelDropdownOpen && (
+                    <div className="yt-channel-dropdown-menu">
+                        {channels.map(ch => (
+                            <div
+                                key={ch.id}
+                                className={`yt-channel-option ${selectedChannel?.id === ch.id ? 'active' : ''}`}
+                                onClick={() => { setSelectedChannel(ch); setChannelDropdownOpen(false); }}
+                            >
+                                {ch.channel_thumbnail ? (
+                                    <img src={ch.channel_thumbnail} alt={ch.channel_name} className="yt-channel-thumb" />
+                                ) : (
+                                    <div className="yt-channel-thumb-placeholder"><Youtube size={14} /></div>
+                                )}
+                                <span>{ch.channel_name ?? 'YouTube Channel'}</span>
+                                {selectedChannel?.id === ch.id && (
+                                    <CheckCircle2 size={14} className="yt-option-check" />
+                                )}
+                            </div>
+                        ))}
+                        <Link to="/dashboard/accounts" className="yt-add-channel-link">
+                            + Add another channel
+                        </Link>
+                    </div>
+                )}
             </div>
 
             {/* IDLE: Drop zone */}
@@ -379,116 +391,65 @@ const YouTubeUpload = () => {
                     onDrop={handleDrop}
                     onClick={() => fileInputRef.current.click()}
                 >
-                    <div className="yt-drop-icon">
-                        <UploadCloud size={32} />
-                    </div>
+                    <div className="yt-drop-icon"><UploadCloud size={32} /></div>
                     <div className="yt-drop-title">Drag & drop your video</div>
                     <div className="yt-drop-subtitle">or click to browse · MP4, MOV, AVI, WMV</div>
-                    <input
-                        type="file"
-                        ref={fileInputRef}
-                        style={{ display: 'none' }}
-                        accept="video/*"
-                        onChange={handleFileSelect}
-                    />
+                    <input type="file" ref={fileInputRef} style={{ display: 'none' }}
+                        accept="video/*" onChange={handleFileSelect} />
                 </div>
             )}
 
-            {/* FORM: File selected, fill in details */}
+            {/* FORM */}
             {viewState === 'FORM' && (
                 <>
-                    {/* File preview card */}
                     <div className="yt-file-preview">
-                        <div className="yt-file-thumb">
-                            <FileVideo size={22} />
-                        </div>
+                        <div className="yt-file-thumb"><FileVideo size={22} /></div>
                         <div className="yt-file-info">
                             <div className="yt-file-name">{file?.name}</div>
-                            <div className="yt-file-size">
-                                {(file?.size / (1024 * 1024)).toFixed(1)} MB
-                            </div>
+                            <div className="yt-file-size">{(file?.size / (1024 * 1024)).toFixed(1)} MB</div>
                         </div>
                         <div className="yt-file-actions">
-                            <button className="btn-text-yt" onClick={() => fileInputRef.current.click()}>
-                                Replace
-                            </button>
-                            <button className="btn-text-yt danger" onClick={removeFile}>
-                                <X size={16} />
-                            </button>
+                            <button className="btn-text-yt" onClick={() => fileInputRef.current.click()}>Replace</button>
+                            <button className="btn-text-yt danger" onClick={removeFile}><X size={16} /></button>
                         </div>
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            style={{ display: 'none' }}
-                            accept="video/*"
-                            onChange={handleFileSelect}
-                        />
+                        <input type="file" ref={fileInputRef} style={{ display: 'none' }}
+                            accept="video/*" onChange={handleFileSelect} />
                     </div>
 
-                    {/* Metadata form */}
                     <div className="yt-form">
-                        {/* Title */}
                         <div className="yt-form-group">
                             <label className="yt-form-label">Title <span className="required">*</span></label>
-                            <input
-                                type="text"
-                                className="yt-form-input"
-                                placeholder="Enter video title..."
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                maxLength={100}
-                            />
+                            <input type="text" className="yt-form-input" placeholder="Enter video title…"
+                                value={title} onChange={e => setTitle(e.target.value)} maxLength={100} />
                             <div className="yt-char-count">{title.length}/100</div>
                         </div>
 
-                        {/* Description */}
                         <div className="yt-form-group">
                             <label className="yt-form-label">Description</label>
-                            <textarea
-                                className="yt-form-textarea"
-                                placeholder="Tell viewers about your video..."
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                maxLength={5000}
-                                rows={4}
-                            />
+                            <textarea className="yt-form-textarea" placeholder="Tell viewers about your video…"
+                                value={description} onChange={e => setDescription(e.target.value)}
+                                maxLength={5000} rows={4} />
                             <div className="yt-char-count">{description.length}/5000</div>
                         </div>
 
-                        {/* Tags */}
                         <div className="yt-form-group">
-                            <label className="yt-form-label">
-                                <Tag size={14} />
-                                Tags
-                            </label>
-                            <input
-                                type="text"
-                                className="yt-form-input"
+                            <label className="yt-form-label"><Tag size={14} /> Tags</label>
+                            <input type="text" className="yt-form-input"
                                 placeholder="gaming, tutorial, vlog (comma separated)"
-                                value={tags}
-                                onChange={(e) => setTags(e.target.value)}
-                            />
+                                value={tags} onChange={e => setTags(e.target.value)} />
                             <div className="yt-form-hint">Separate tags with commas</div>
                         </div>
 
-                        {/* Privacy */}
                         <div className="yt-form-group">
-                            <label className="yt-form-label">
-                                <Lock size={14} />
-                                Privacy
-                            </label>
+                            <label className="yt-form-label"><Lock size={14} /> Privacy</label>
                             <div className="yt-privacy-grid">
                                 {PRIVACY_OPTIONS.map(opt => {
                                     const Icon = opt.icon;
                                     return (
-                                        <div
-                                            key={opt.value}
+                                        <div key={opt.value}
                                             className={`yt-privacy-card ${privacy === opt.value ? 'selected' : ''}`}
-                                            onClick={() => setPrivacy(opt.value)}
-                                        >
-                                            <div className="yt-privacy-icon">
-                                                <Icon size={18} />
-                                            </div>
+                                            onClick={() => setPrivacy(opt.value)}>
+                                            <div className="yt-privacy-icon"><Icon size={18} /></div>
                                             <div className="yt-privacy-label">{opt.label}</div>
                                             <div className="yt-privacy-desc">{opt.desc}</div>
                                         </div>
@@ -497,18 +458,11 @@ const YouTubeUpload = () => {
                             </div>
                         </div>
 
-                        {/* Upload button */}
                         <div className="yt-action-bar">
-                            <button className="btn-cancel-yt" onClick={removeFile}>
-                                Cancel
-                            </button>
-                            <button
-                                className="btn-upload-yt"
-                                onClick={handleUpload}
-                                disabled={!title.trim()}
-                            >
+                            <button className="btn-cancel-yt" onClick={removeFile}>Cancel</button>
+                            <button className="btn-upload-yt" onClick={handleUpload} disabled={!title.trim()}>
                                 <Youtube size={18} />
-                                Upload to YouTube
+                                Upload to {selectedChannel?.channel_name ?? 'YouTube'}
                                 <ArrowRight size={16} />
                             </button>
                         </div>
@@ -516,82 +470,61 @@ const YouTubeUpload = () => {
                 </>
             )}
 
-            {/* UPLOADING: Progress */}
+            {/* UPLOADING */}
             {viewState === 'UPLOADING' && (
                 <div className="yt-upload-progress-card">
                     <div className="yt-progress-header">
                         <Youtube size={24} color="#FF0000" />
-                        <span>Uploading to YouTube...</span>
+                        <span>Uploading to {selectedChannel?.channel_name ?? 'YouTube'}…</span>
                     </div>
                     <div className="yt-progress-file-name">{file?.name}</div>
                     <div className="yt-progress-bar-track">
-                        <div
-                            className="yt-progress-bar-fill"
-                            style={{ width: `${uploadProgress}%` }}
-                        />
+                        <div className="yt-progress-bar-fill" style={{ width: `${uploadProgress}%` }} />
                     </div>
                     <div className="yt-progress-info">
                         <span>{uploadProgress}% complete</span>
                         <span>{(file?.size / (1024 * 1024)).toFixed(1)} MB</span>
                     </div>
-                    <button className="btn-cancel-upload" onClick={cancelUpload}>
-                        Cancel Upload
-                    </button>
+                    <button className="btn-cancel-upload" onClick={cancelUpload}>Cancel Upload</button>
                 </div>
             )}
 
             {/* SUCCESS */}
             {viewState === 'SUCCESS' && (
                 <div className="yt-success-card">
-                    <div className="yt-success-icon-ring">
-                        <CheckCircle2 size={36} />
-                    </div>
+                    <div className="yt-success-icon-ring"><CheckCircle2 size={36} /></div>
                     <h2>Video Uploaded Successfully!</h2>
                     <p className="yt-success-title">{title}</p>
-
                     {uploadedVideoId && (
-                        <a
-                            href={`https://www.youtube.com/watch?v=${uploadedVideoId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="yt-video-link"
-                        >
+                        <a href={`https://www.youtube.com/watch?v=${uploadedVideoId}`}
+                            target="_blank" rel="noopener noreferrer" className="yt-video-link">
                             <Youtube size={16} />
                             youtube.com/watch?v={uploadedVideoId}
                             <ExternalLink size={14} />
                         </a>
                     )}
-
                     <div className="yt-success-meta">
                         <span className={`yt-privacy-badge ${privacy}`}>
-                            {privacy === 'public' && <Globe size={12} />}
+                            {privacy === 'public'   && <Globe size={12} />}
                             {privacy === 'unlisted' && <EyeOff size={12} />}
-                            {privacy === 'private' && <Lock size={12} />}
+                            {privacy === 'private'  && <Lock size={12} />}
                             {privacy.charAt(0).toUpperCase() + privacy.slice(1)}
                         </span>
                     </div>
-
-                    <button className="btn-upload-another" onClick={resetForm}>
-                        Upload Another Video
-                    </button>
+                    <button className="btn-upload-another" onClick={resetForm}>Upload Another Video</button>
                 </div>
             )}
 
             {/* ERROR */}
             {viewState === 'ERROR' && (
                 <div className="yt-error-card">
-                    <div className="yt-error-icon-ring">
-                        <AlertCircle size={36} />
-                    </div>
+                    <div className="yt-error-icon-ring"><AlertCircle size={36} /></div>
                     <h2>Upload Failed</h2>
                     <p className="yt-error-message">{uploadError}</p>
-
                     <div className="yt-error-actions">
-                        {uploadError?.includes('reconnect') && (
+                        {(uploadError?.includes('reconnect') || reconnectRequired) && (
                             <Link to="/dashboard/accounts">
-                                <button className="btn-connect-yt">
-                                    Reconnect YouTube
-                                </button>
+                                <button className="btn-connect-yt">Reconnect YouTube</button>
                             </Link>
                         )}
                         <button className="btn-upload-another" onClick={() => setViewState('FORM')}>

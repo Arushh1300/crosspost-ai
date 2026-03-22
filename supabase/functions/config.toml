@@ -1,0 +1,15 @@
+# Supabase edge function configuration
+# Docs: https://supabase.com/docs/guides/functions/deploy#deploying-functions
+#
+# verify_jwt = false means the Supabase GATEWAY does NOT pre-validate the JWT
+# before the function runs. Auth is handled INSIDE the function via getUser(),
+# which is more reliable and gives better error messages.
+#
+# Without this file, `supabase functions deploy` re-enables JWT verification
+# every time, which causes 401s before our function code even executes.
+
+[functions.youtube-oauth]
+verify_jwt = false
+
+[functions.youtube-refresh-token]
+verify_jwt = false

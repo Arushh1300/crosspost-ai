@@ -65,6 +65,10 @@
 /* Filter Bar */
 .posts-filter-bar {
     margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
 }
 
 .filter-tabs {
@@ -75,6 +79,27 @@
     border-radius: var(--radius-lg);
     padding: 0.35rem;
     width: fit-content;
+}
+
+.btn-refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+
+.btn-refresh:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: rgba(94, 106, 210, 0.08);
 }
 
 .filter-tab {
@@ -207,8 +232,27 @@
     margin-bottom: 0.75rem;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+}
+
+.post-video-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--primary);
+    text-decoration: none;
+    margin-bottom: 0.75rem;
+    opacity: 0.85;
+    transition: opacity 0.15s;
+}
+
+.post-video-link:hover {
+    opacity: 1;
+    text-decoration: underline;
 }
 
 .post-card-footer {

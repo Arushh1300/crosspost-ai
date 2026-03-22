@@ -642,14 +642,8 @@ const Upload = () => {
             }
         }));
 
-        // Save to database immediately with known values
-        await savePostRecord({
-            platform: 'youtube',
-            accountId,
-            videoUrl,
-            thumbnailUrl,
-            status: publishMode === 'schedule' ? 'scheduled' : 'published',
-        });
+        // Save to posts table — only columns that exist: user_id, title, video_url, platform
+        await savePostRecord({ platform: 'youtube', videoUrl });
 
         showToast(`Video uploaded to ${channelName} and saved to history.`, 'success');
         return videoId;
@@ -716,13 +710,7 @@ const Upload = () => {
                 instagram: { status: 'success', progress: 100, url: igUrl, accountId, message: 'Posted to Instagram' }
             }));
 
-            await savePostRecord({
-                platform: 'instagram',
-                accountId,
-                videoUrl: igUrl,
-                thumbnailUrl: null,
-                status: 'published',
-            });
+            await savePostRecord({ platform: 'instagram', videoUrl: igUrl });
         } catch (error) {
             throw new Error('Instagram upload failed: ' + error.message);
         }
@@ -745,13 +733,7 @@ const Upload = () => {
                 linkedin: { status: 'success', progress: 100, url: liUrl, accountId, message: 'Posted to LinkedIn' }
             }));
 
-            await savePostRecord({
-                platform: 'linkedin',
-                accountId,
-                videoUrl: liUrl,
-                thumbnailUrl: null,
-                status: 'published',
-            });
+            await savePostRecord({ platform: 'linkedin', videoUrl: liUrl });
         } catch (error) {
             throw new Error('LinkedIn upload failed: ' + error.message);
         }
@@ -786,54 +768,44 @@ const Upload = () => {
                 facebook: { status: 'success', progress: 100, url: fbUrl, accountId, message: 'Posted to Facebook' }
             }));
 
-            await savePostRecord({
-                platform: 'facebook',
-                accountId,
-                videoUrl: fbUrl,
-                thumbnailUrl: null,
-                status: 'published',
-            });
+            await savePostRecord({ platform: 'facebook', videoUrl: fbUrl });
         } catch (error) {
             throw new Error('Facebook upload failed: ' + error.message);
         }
     };
 
-    // ---- Save a single post record to Supabase immediately after upload success ----
-    // Called with explicit values (not from React state) to avoid stale closure bugs
-    const savePostRecord = async ({ platform, accountId, videoUrl, thumbnailUrl, status }) => {
-        try {
-            const scheduledAt = publishMode === 'schedule'
-                ? new Date(`${scheduleDate}T${scheduleTime}`).toISOString()
-                : null;
+    // ---- Save a post record to Supabase after successful upload ----
+    // Only inserts columns that actually exist in the DB:
+    //   user_id | title | video_url | platform
+    const savePostRecord = async ({ platform, videoUrl }) => {
+        const userId = user?.id;
+        if (!userId) {
+            console.error('❌ savePostRecord: user.id is null — cannot insert post');
+            return;
+        }
 
-            const record = {
-                user_id: user.id,
-                title: title.trim(),
-                description: description.trim(),
-                platform,
-                account_id: accountId || null,
-                video_url: videoUrl || null,
-                thumbnail_url: thumbnailUrl || null,
-                status,
-                scheduled_at: scheduledAt,
-                published_at: status === 'published' ? new Date().toISOString() : null,
-                file_name: file?.name,
-                file_size: file?.size,
-            };
+        const record = {
+            user_id: userId,
+            title:     title.trim() || 'Untitled',
+            video_url: videoUrl || null,
+            platform,
+        };
 
-            const { error } = await supabase
-                .from('posts')
-                .insert(record);
+        console.log(`📝 Inserting post [${platform}]:`, record);
 
-            if (error) {
-                console.error(`Error saving ${platform} post record:`, error);
-            } else {
-                console.log(`✅ ${platform} post saved to database`);
-            }
-        } catch (err) {
-            console.error(`Unexpected error saving ${platform} post:`, err);
+        const { data, error } = await supabase
+            .from('posts')
+            .insert(record)
+            .select(); // returns the inserted row so we can confirm success
+
+        if (error) {
+            console.error(`❌ Insert failed [${platform}]:`, error.message, '| code:', error.code);
+            showToast(`Failed to save post record: ${error.message}`, 'error');
+        } else {
+            console.log(`✅ Post saved [${platform}]:`, data);
         }
     };
+
 
     const resetForm = () => {
         removeFile();

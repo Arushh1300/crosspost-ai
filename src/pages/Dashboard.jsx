@@ -8,54 +8,11 @@ import {
     BarChart3, TrendingUp, Link2, ChevronDown
 } from 'lucide-react';
 import { PLATFORMS } from '../config/platforms';
-import {
-    ResponsiveContainer, AreaChart, Area,
-    BarChart, Bar,
-    XAxis, YAxis, Tooltip, CartesianGrid
-} from 'recharts';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import './Dashboard.css';
-
-// Mock chart data generators (replace with real API data later)
-const generateViewsData = () => {
-    const data = [];
-    const now = new Date();
-    for (let i = 29; i >= 0; i--) {
-        const date = new Date(now);
-        date.setDate(date.getDate() - i);
-        data.push({
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            views: Math.floor(Math.random() * 4000) + 500,
-        });
-    }
-    return data;
-};
-
-const generateSubscriberData = () => {
-    const data = [];
-    const now = new Date();
-    let subs = 1200;
-    for (let i = 29; i >= 0; i--) {
-        const date = new Date(now);
-        date.setDate(date.getDate() - i);
-        subs += Math.floor(Math.random() * 80) - 10;
-        data.push({
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            subscribers: subs,
-        });
-    }
-    return data;
-};
-
-const platformPerformanceData = [
-    { platform: 'YouTube', views: 12400, engagement: 8.2 },
-    { platform: 'Instagram', views: 5800, engagement: 12.1 },
-    { platform: 'LinkedIn', views: 2300, engagement: 6.4 },
-    { platform: 'Facebook', views: 3100, engagement: 4.8 },
-];
 
 const PLATFORM_COLORS = {
     youtube: '#FF0000',
@@ -85,8 +42,6 @@ const Dashboard = () => {
     const [uploadsLoading, setUploadsLoading] = useState(true);
 
     // Chart data
-    const viewsData = useMemo(() => generateViewsData(), []);
-    const subscriberData = useMemo(() => generateSubscriberData(), []);
 
     useEffect(() => {
         if (user) {
@@ -198,22 +153,35 @@ const Dashboard = () => {
     };
 
     const fetchRecentUploads = async () => {
+        const userId = user?.id;
+        console.log('[Dashboard] fetchRecentUploads — user.id:', userId);
+
+        if (!userId) {
+            console.warn('[Dashboard] fetchRecentUploads: no user, skipping');
+            setUploadsLoading(false);
+            return;
+        }
+
         try {
             const { data, error } = await supabase
                 .from('posts')
-                .select('*')
-                .eq('user_id', user.id)
+                .select('id, user_id, title, video_url, platform, created_at')
+                .eq('user_id', userId)
                 .order('created_at', { ascending: false })
                 .limit(10);
 
+            console.log('[Dashboard] fetchRecentUploads response:', { data, error });
+
             if (error) throw error;
             setRecentUploads(data || []);
+            console.log(`[Dashboard] fetchRecentUploads: loaded ${(data || []).length} posts`);
         } catch (err) {
-            console.error('Error fetching recent uploads:', err);
+            console.error('[Dashboard] Error fetching recent uploads:', err);
         } finally {
             setUploadsLoading(false);
         }
     };
+
 
     // ---- Account selector options ----
     const accountOptions = useMemo(() => {
@@ -274,12 +242,12 @@ const Dashboard = () => {
     const getPlatformIcon = (platform, size = 14) => {
         const props = { size };
         switch (platform?.toLowerCase()) {
-            case 'youtube':   return <Youtube   {...props} color="#FF0000" />;
-            case 'facebook':  return <Facebook  {...props} color="#1877F2" />;
-            case 'linkedin':  return <Linkedin  {...props} color="#0A66C2" />;
+            case 'youtube': return <Youtube   {...props} color="#FF0000" />;
+            case 'facebook': return <Facebook  {...props} color="#1877F2" />;
+            case 'linkedin': return <Linkedin  {...props} color="#0A66C2" />;
             case 'instagram': return <Instagram {...props} color="#E4405F" />;
-            case 'twitter':   return <Twitter   {...props} color="#1DA1F2" />;
-            default:          return <Video     {...props} />;
+            case 'twitter': return <Twitter   {...props} color="#1DA1F2" />;
+            default: return <Video     {...props} />;
         }
     };
 
@@ -348,7 +316,6 @@ const Dashboard = () => {
     }
 
     const hasAccounts = accounts.length > 0;
-    const hasAnalyticsData = Object.keys(ytInsightsMap).length > 0;
 
     const renderEmptyState = () => (
         <div className="onboarding-section">
@@ -586,203 +553,7 @@ const Dashboard = () => {
                         </div>
                     </div>
 
-                    {/* Charts Section — only show when there's analytics data */}
-                    {hasAnalyticsData ? (
-                        <div className="charts-grid grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 w-full">
-                            {/* Views Over Time */}
-                            <div className="chart-card">
-                                <div className="chart-card-header">
-                                    <div className="chart-card-title">
-                                        <Eye size={16} />
-                                        <span>Views Over Time</span>
-                                    </div>
-                                    <span className="chart-card-period">Last 30 days</span>
-                                </div>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={240}>
-                                        <AreaChart data={viewsData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-                                            <defs>
-                                                <linearGradient id="viewsGradient" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor="#5E6AD2" stopOpacity={0.3} />
-                                                    <stop offset="100%" stopColor="#5E6AD2" stopOpacity={0} />
-                                                </linearGradient>
-                                            </defs>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                                            <XAxis dataKey="date" tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
-                                            <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
-                                            <Tooltip content={<CustomTooltip />} />
-                                            <Area type="monotone" dataKey="views" name="Views" stroke="#5E6AD2" strokeWidth={2} fill="url(#viewsGradient)" />
-                                        </AreaChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </div>
 
-                            {/* Subscriber Growth */}
-                            <div className="chart-card">
-                                <div className="chart-card-header">
-                                    <div className="chart-card-title">
-                                        <Users size={16} />
-                                        <span>Subscriber Growth</span>
-                                    </div>
-                                    <span className="chart-card-period">Last 30 days</span>
-                                </div>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={240}>
-                                        <AreaChart data={subscriberData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-                                            <defs>
-                                                <linearGradient id="subsGradient" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor="#33C689" stopOpacity={0.3} />
-                                                    <stop offset="100%" stopColor="#33C689" stopOpacity={0} />
-                                                </linearGradient>
-                                            </defs>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                                            <XAxis dataKey="date" tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
-                                            <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
-                                            <Tooltip content={<CustomTooltip />} />
-                                            <Area type="monotone" dataKey="subscribers" name="Subscribers" stroke="#33C689" strokeWidth={2} fill="url(#subsGradient)" />
-                                        </AreaChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </div>
-
-                            {/* Platform Performance */}
-                            <div className="chart-card chart-card-full lg:col-span-2">
-                                <div className="chart-card-header">
-                                    <div className="chart-card-title">
-                                        <BarChart3 size={16} />
-                                        <span>Platform Performance</span>
-                                    </div>
-                                    <span className="chart-card-period">Comparison</span>
-                                </div>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={240}>
-                                        <BarChart data={platformPerformanceData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                                            <XAxis dataKey="platform" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
-                                            <YAxis tick={{ fill: 'var(--text-faint)', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatNumber} />
-                                            <Tooltip content={<CustomTooltip />} />
-                                            <Bar dataKey="views" name="Views" fill="#5E6AD2" radius={[6, 6, 0, 0]} barSize={42} />
-                                        </BarChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="charts-empty-state">
-                            <div className="charts-empty-icon"><BarChart3 size={28} /></div>
-                            <h3>No analytics data yet</h3>
-                            <p>Upload your first video to start tracking performance.</p>
-                            <Link to="/dashboard/upload">
-                                <button className="btn-primary-dash" style={{ fontSize: '0.85rem', padding: '0.5rem 1.2rem' }}>
-                                    <Plus size={16} /> Upload a Video
-                                </button>
-                            </Link>
-                        </div>
-                    )}
-
-                    {/* Recent Uploads Table */}
-                    <div className="uploads-section">
-                        <div className="uploads-section-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                            <div className="uploads-section-title">
-                                <Film size={18} />
-                                <span>Recent Uploads</span>
-                            </div>
-                            <Link to="/dashboard/posts" className="uploads-see-all">
-                                View All <ArrowRight size={14} />
-                            </Link>
-                        </div>
-
-                        {uploadsLoading ? (
-                            <div className="uploads-table-loading">
-                                {[1, 2, 3].map(i => (
-                                    <div key={i} className="upload-row-shimmer" />
-                                ))}
-                            </div>
-                        ) : filteredUploads.length === 0 ? (
-                            <div className="uploads-empty">
-                                <div className="uploads-empty-icon"><Video size={28} /></div>
-                                <p>No uploads yet</p>
-                                <Link to="/dashboard/upload">
-                                    <button className="btn-primary-dash" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
-                                        Upload Your First Video
-                                    </button>
-                                </Link>
-                            </div>
-                        ) : (
-                            <div className="uploads-table-wrapper w-full overflow-x-auto">
-                                <table className="uploads-table min-w-[800px] w-full">
-                                    <thead>
-                                        <tr>
-                                            <th className="th-thumb">Thumbnail</th>
-                                            <th>Title</th>
-                                            <th>Platform</th>
-                                            <th>Account</th>
-                                            <th>Upload Date</th>
-                                            <th>Status</th>
-                                            <th className="th-actions">Link</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {filteredUploads.map(upload => {
-                                            const uploadAccount = accounts.find(a => a.id === upload.account_id);
-                                            return (
-                                                <tr key={upload.id}>
-                                                    <td>
-                                                        <div className="table-thumb">
-                                                            {upload.thumbnail_url ? (
-                                                                <img src={upload.thumbnail_url} alt="" />
-                                                            ) : (
-                                                                <div className="table-thumb-placeholder"><Video size={14} /></div>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <div className="table-title">{upload.title || 'Untitled'}</div>
-                                                    </td>
-                                                    <td>
-                                                        <div className="table-platform">
-                                                            {getPlatformIcon(upload.platform, 14)}
-                                                            <span>{upload.platform ? upload.platform.charAt(0).toUpperCase() + upload.platform.slice(1) : '—'}</span>
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <span className="table-account">
-                                                            {uploadAccount?.account_name || uploadAccount?.channel_name || '—'}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <span className="table-date">
-                                                            {formatRelativeDate(upload.published_at || upload.created_at)}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <span className={`table-status-badge ${upload.status || 'published'}`}>
-                                                            {upload.status === 'published' && <CheckCircle2 size={10} />}
-                                                            {upload.status === 'scheduled' && <Clock size={10} />}
-                                                            {upload.status === 'failed' && <AlertCircle size={10} />}
-                                                            {upload.status || 'Published'}
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <div className="table-actions">
-                                                            {upload.video_url && (
-                                                                <a href={upload.video_url} target="_blank" rel="noopener noreferrer" className="table-link-btn" title="Open">
-                                                                    <ExternalLink size={14} />
-                                                                </a>
-                                                            )}
-                                                            <button className="table-delete-btn" onClick={(e) => handleDeleteUpload(e, upload.id)} title="Remove">
-                                                                <Trash2 size={14} />
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </div>
 
                     {/* Connected Accounts Widget */}
                     <div className="dashboard-bottom-row">
@@ -819,6 +590,96 @@ const Dashboard = () => {
             ) : (
                 renderEmptyState()
             )}
+
+            {/* ===== RECENT UPLOADS — always visible regardless of account status ===== */}
+            <div className="uploads-section" style={{ marginTop: accounts.length > 0 ? '0' : '2rem' }}>
+                <div className="uploads-section-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div className="uploads-section-title">
+                        <Film size={18} />
+                        <span>Recent Uploads</span>
+                    </div>
+                    <Link to="/dashboard/posts" className="uploads-see-all">
+                        View All <ArrowRight size={14} />
+                    </Link>
+                </div>
+
+                {uploadsLoading ? (
+                    <div className="uploads-table-loading">
+                        {[1, 2, 3].map(i => (
+                            <div key={i} className="upload-row-shimmer" />
+                        ))}
+                    </div>
+                ) : filteredUploads.length === 0 ? (
+                    <div className="uploads-empty">
+                        <div className="uploads-empty-icon"><Video size={28} /></div>
+                        <p>No uploads yet</p>
+                        <Link to="/dashboard/upload">
+                            <button className="btn-primary-dash" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
+                                Upload Your First Video
+                            </button>
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="uploads-table-wrapper w-full overflow-x-auto">
+                        <table className="uploads-table min-w-[600px] w-full">
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Platform</th>
+                                    <th>Upload Date</th>
+                                    <th className="th-actions">Link</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredUploads.map(upload => (
+                                    <tr key={upload.id}>
+                                        <td>
+                                            <div className="table-title">{upload.title || 'Untitled'}</div>
+                                        </td>
+                                        <td>
+                                            <div className="table-platform">
+                                                {getPlatformIcon(upload.platform, 14)}
+                                                <span>
+                                                    {upload.platform
+                                                        ? upload.platform.charAt(0).toUpperCase() + upload.platform.slice(1)
+                                                        : '—'}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span className="table-date">
+                                                {formatRelativeDate(upload.created_at)}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div className="table-actions">
+                                                {upload.video_url && (
+                                                    <a
+                                                        href={upload.video_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="table-link-btn"
+                                                        title="Open video"
+                                                    >
+                                                        <ExternalLink size={14} />
+                                                    </a>
+                                                )}
+                                                <button
+                                                    className="table-delete-btn"
+                                                    onClick={(e) => handleDeleteUpload(e, upload.id)}
+                                                    title="Remove"
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
         </div>
     );
 };

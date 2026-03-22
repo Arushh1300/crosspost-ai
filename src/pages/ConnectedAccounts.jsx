@@ -120,51 +120,55 @@ const ConnectedAccounts = () => {
 
     const connectYouTube = async () => {
         try {
-            const { data: { session: originalSession } } = await supabase.auth.getSession();
-            if (!originalSession) {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
                 showToast('You must be logged in to connect YouTube', 'error');
                 return;
             }
 
-            // Persist the current session so YouTubeCallback can restore it after the
-            // OAuth redirect replaces the Supabase session with the Google one.
-            localStorage.setItem('pre_oauth_session', JSON.stringify({
-                access_token: originalSession.access_token,
-                refresh_token: originalSession.refresh_token,
-                user: originalSession.user,
-            }));
-
             setProcessingId('youtube-new');
 
-            // Use the current origin so the redirect URI matches the environment (localhost vs vercel)
-            const redirectTo = window.location.origin + '/youtube-callback';
+            // ── Build direct Google OAuth URL ──────────────────────────────────
+            // This uses OUR Google Cloud Console credentials — completely separate
+            // from Supabase Auth. This will NOT affect the logged-in user session.
+            const redirectUri = `${window.location.origin}/youtube-callback`;
 
-            const scopes = [
-                'https://www.googleapis.com/auth/youtube.upload',
-                'https://www.googleapis.com/auth/youtube.readonly',
-            ].join(' ');
+            const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+            if (!GOOGLE_CLIENT_ID) {
+                throw new Error('VITE_GOOGLE_CLIENT_ID is not set in your .env file');
+            }
 
-            const { error } = await supabase.auth.signInWithOAuth({
-                provider: 'google',
-                options: {
-                    scopes,
-                    redirectTo,
-                    queryParams: {
-                        prompt: 'consent',
-                        access_type: 'offline',
-                    },
-                },
+            const params = new URLSearchParams({
+                client_id:     GOOGLE_CLIENT_ID,
+                redirect_uri:  redirectUri,
+                response_type: 'code',
+                scope: [
+                    'https://www.googleapis.com/auth/youtube.upload',
+                    'https://www.googleapis.com/auth/youtube.readonly',
+                    'https://www.googleapis.com/auth/youtube',
+                    'openid',
+                    'email',
+                    'profile',
+                ].join(' '),
+                access_type: 'offline',    // ensures we get a refresh_token
+                prompt:      'consent',    // always show consent screen → refresh_token guaranteed
+                state:       session.user.id,  // pass user_id through the redirect
             });
 
-            if (error) throw error;
-            // Browser redirects to Google here — the rest is handled by YouTubeCallback.jsx
+            const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+            console.log('[ConnectedAccounts] Redirecting to Google OAuth:', redirectUri);
+
+            // Redirect to Google — YouTubeCallback.jsx handles the response
+            // The Supabase session is NOT affected by this redirect.
+            window.location.href = googleAuthUrl;
 
         } catch (error) {
-            console.error('YouTube connection error:', error);
-            showToast('An unexpected error occurred while connecting YouTube', 'error');
+            console.error('[ConnectedAccounts] YouTube connection error:', error);
+            showToast(error.message || 'Failed to start YouTube connection', 'error');
             setProcessingId(null);
         }
     };
+
 
     const connectFacebook = async () => {
         try {

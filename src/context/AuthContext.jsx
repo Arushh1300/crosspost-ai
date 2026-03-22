@@ -37,22 +37,6 @@ export const AuthProvider = ({ children }) => {
 
         const checkSession = async () => {
             try {
-                // If an OAuth connect-flow is in progress, restore the real
-                // logged-in user from the snapshot saved before the redirect.
-                const preOAuthStr = localStorage.getItem('pre_oauth_session');
-                if (preOAuthStr) {
-                    try {
-                        const parsed = JSON.parse(preOAuthStr);
-                        if (parsed?.user) {
-                            if (isMounted.current) setUser(parsed.user);
-                            console.log('[Auth] Auth resolved (pre_oauth_session)');
-                            return; // skip temporary OAuth identity
-                        }
-                    } catch (e) {
-                        console.error('[Auth] Failed to parse pre_oauth_session', e);
-                    }
-                }
-
                 // Primary session check
                 const { data: sessionData, error: sessionError } =
                     await supabase.auth.getSession();
@@ -106,15 +90,6 @@ export const AuthProvider = ({ children }) => {
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             (event, session) => {
                 if (!isMounted.current) return;
-
-                // During an OAuth account-connect flow we've saved the real
-                // user in localStorage so we can ignore the temporary OAuth
-                // provider identity that Supabase briefly hands us.
-                const isOAuthFlowActive = !!localStorage.getItem('pre_oauth_session');
-                if (isOAuthFlowActive) {
-                    console.log(`[Auth] Ignoring ${event} — OAuth connect-flow active`);
-                    return;
-                }
 
                 console.log(`[Auth] Event: ${event}`);
 

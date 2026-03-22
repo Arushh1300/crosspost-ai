@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.94.0",
     "@tailwindcss/postcss": "^4.2.1",
     "autoprefixer": "^10.4.27",
+    "framer-motion": "^12.38.0",
     "lucide-react": "^0.563.0",
     "openai": "^6.29.0",
     "postcss": "^8.5.8",
@@ -23,6 +24,7 @@
     "tailwindcss": "^4.2.1"
   },
   "devDependencies": {
+    "@deno/types": "^0.0.1",
     "@eslint/js": "^9.39.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
