@@ -1,0 +1,83 @@
+/* ============================================================
+   UploadLimitBadge.css
+   ============================================================ */
+
+.ulb-root {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    border: 1px solid;
+    transition: all 0.2s ease;
+    flex-wrap: wrap;
+}
+
+/* Variants */
+.ulb-normal {
+    background: rgba(94, 106, 210, 0.08);
+    border-color: rgba(94, 106, 210, 0.18);
+    color: #818CF8;
+}
+
+.ulb-warning {
+    background: rgba(245, 158, 11, 0.08);
+    border-color: rgba(245, 158, 11, 0.25);
+    color: #F59E0B;
+    animation: ulb-pulse-warning 2s ease-in-out infinite;
+}
+
+@keyframes ulb-pulse-warning {
+    0%, 100% { box-shadow: none; }
+    50%       { box-shadow: 0 0 12px rgba(245, 158, 11, 0.2); }
+}
+
+.ulb-limit {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(239, 68, 68, 0.25);
+    color: #EF4444;
+}
+
+/* Left side */
+.ulb-left {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+}
+
+.ulb-icon {
+    flex-shrink: 0;
+}
+
+/* Right side */
+.ulb-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ulb-bar-track {
+    width: 72px;
+    height: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.ulb-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+    background: currentColor;
+    opacity: 0.75;
+}
+
+.ulb-fraction {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    white-space: nowrap;
+}

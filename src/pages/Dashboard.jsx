@@ -12,6 +12,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useUploadLimit } from '../hooks/useUploadLimit';
+import UploadLimitBadge from '../components/UploadLimitBadge';
 import './Dashboard.css';
 
 const PLATFORM_COLORS = {
@@ -28,6 +30,9 @@ const Dashboard = () => {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [accounts, setAccounts] = useState([]);
+
+    // ── Beta Upload Limit ──────────────────────────────────────────────────────
+    const uploadLimit = useUploadLimit(user?.id);
 
     // Account selector
     const [selectedAccountId, setSelectedAccountId] = useState('all');
@@ -460,12 +465,37 @@ const Dashboard = () => {
                                 )}
                             </div>
 
-                            <Link to="/dashboard/upload" className="w-full sm:w-auto">
-                                <button className="btn-primary-dash w-full sm:w-auto justify-center">
-                                    <Plus size={18} />
-                                    Upload Video
-                                </button>
-                            </Link>
+                            {/* Upload Limit Badge */}
+                            <UploadLimitBadge
+                                uploadsLeft    ={uploadLimit.uploadsLeft}
+                                uploadsLimit   ={uploadLimit.uploadsLimit}
+                                percentUsed    ={uploadLimit.percentUsed}
+                                isLimitReached ={uploadLimit.isLimitReached}
+                                isLastUpload   ={uploadLimit.isLastUpload}
+                                loading        ={uploadLimit.loading}
+                            />
+
+                            <div
+                                title={uploadLimit.isLimitReached ? 'Beta limit reached — all uploads used' : undefined}
+                                style={{ position: 'relative' }}
+                                className="w-full sm:w-auto"
+                            >
+                                <Link
+                                    to={uploadLimit.isLimitReached ? '#' : '/dashboard/upload'}
+                                    className="w-full sm:w-auto"
+                                    onClick={uploadLimit.isLimitReached ? (e) => e.preventDefault() : undefined}
+                                    tabIndex={uploadLimit.isLimitReached ? -1 : undefined}
+                                >
+                                    <button
+                                        className="btn-primary-dash w-full sm:w-auto justify-center"
+                                        disabled={uploadLimit.isLimitReached}
+                                        style={uploadLimit.isLimitReached ? { opacity: 0.45, cursor: 'not-allowed', pointerEvents: 'none' } : {}}
+                                    >
+                                        <Plus size={18} />
+                                        Upload Video
+                                    </button>
+                                </Link>
+                            </div>
                         </div>
                     )}
                 </div>

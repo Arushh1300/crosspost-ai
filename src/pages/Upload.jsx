@@ -10,7 +10,10 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useYouTubeToken } from '../hooks/useYouTubeToken';
+import { useUploadLimit } from '../hooks/useUploadLimit';
 import { PLATFORMS as RAW_PLATFORMS } from '../config/platforms';
+import LimitReachedModal from '../components/LimitReachedModal';
+import UploadLimitBadge from '../components/UploadLimitBadge';
 import './Upload.css';
 
 // Map shared config → Upload-page shape (add `label` alias and flat icon reference)
@@ -62,6 +65,10 @@ const Upload = () => {
     const [aiError, setAiError] = useState('');
     const [aiResult, setAiResult] = useState(null);   // { youtube, instagram, linkedin, twitter }
     const [aiEdits, setAiEdits] = useState({});        // user edits on top of AI result
+
+    // ── Beta Upload Limit ──────────────────────────────────────────────────────
+    const uploadLimit = useUploadLimit(user?.id);
+    const [showLimitModal, setShowLimitModal] = useState(false);
 
     // Load connected accounts on mount
     useEffect(() => {
@@ -353,6 +360,21 @@ const Upload = () => {
         }
 
         setViewState('PUBLISHING');
+
+        // ── Backend limit check (server-enforced via Postgres RPC) ─────────────
+        try {
+            const limitResult = await uploadLimit.checkAndIncrement();
+            if (limitResult === 'LIMIT_REACHED') {
+                setShowLimitModal(true);
+                setViewState('FORM');
+                return;
+            }
+        } catch (limitErr) {
+            showToast(limitErr.message || 'Failed to check upload limit.', 'error');
+            setViewState('FORM');
+            return;
+        }
+        // ───────────────────────────────────────────────────────────────────
 
         // Check non-YT active platforms are connected
         const nonYtSelected = activePlatformIds.filter(id => id !== 'youtube');
@@ -883,13 +905,34 @@ const Upload = () => {
                 </div>
             )}
 
+            {/* Limit Reached Modal */}
+            {showLimitModal && (
+                <LimitReachedModal onClose={() => setShowLimitModal(false)} />
+            )}
+
+            {/* Upload Limit Badge — shown above the drop zone */}
+            {viewState === 'IDLE' && !uploadLimit.loading && (
+                <div style={{ marginBottom: '1rem' }}>
+                    <UploadLimitBadge
+                        uploadsLeft    ={uploadLimit.uploadsLeft}
+                        uploadsLimit   ={uploadLimit.uploadsLimit}
+                        percentUsed    ={uploadLimit.percentUsed}
+                        isLimitReached ={uploadLimit.isLimitReached}
+                        isLastUpload   ={uploadLimit.isLastUpload}
+                        loading        ={uploadLimit.loading}
+                    />
+                </div>
+            )}
+
             {/* Step 1: File Drop Zone */}
             {viewState === 'IDLE' && (
                 <div
                     className="upload-drop-zone"
-                    onDragOver={handleDragOver}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current.click()}
+                    onDragOver={uploadLimit.isLimitReached ? undefined : handleDragOver}
+                    onDrop={uploadLimit.isLimitReached ? undefined : handleDrop}
+                    onClick={uploadLimit.isLimitReached ? () => setShowLimitModal(true) : () => fileInputRef.current.click()}
+                    title={uploadLimit.isLimitReached ? 'Beta limit reached' : undefined}
+                    style={uploadLimit.isLimitReached ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
                 >
                     <div className="drop-zone-icon">
                         <UploadCloud size={36} />
@@ -1217,18 +1260,29 @@ const Upload = () => {
                         {/* Publish Button */}
                         <div className="action-bar">
                             <button className="btn-cancel" onClick={removeFile}>Cancel</button>
-                            <button
-                                className="btn-publish"
-                                onClick={handlePublish}
-                                disabled={!title.trim() || getSelectedPlatformIds().length === 0 || viewState === 'PUBLISHING'}
+                            <div
+                                title={uploadLimit.isLimitReached ? 'Beta limit reached — all uploads used' : undefined}
+                                style={{ display: 'inline-flex' }}
                             >
-                                {publishMode === 'schedule' ? (
-                                    <><Clock size={18} /> Schedule Post</>
-                                ) : (
-                                    <><UploadCloud size={18} /> Publish Video</>
-                                )}
-                                <ArrowRight size={16} />
-                            </button>
+                                <button
+                                    className="btn-publish"
+                                    onClick={handlePublish}
+                                    disabled={
+                                        !title.trim() ||
+                                        getSelectedPlatformIds().length === 0 ||
+                                        viewState === 'PUBLISHING' ||
+                                        uploadLimit.isLimitReached
+                                    }
+                                    style={uploadLimit.isLimitReached ? { opacity: 0.45, cursor: 'not-allowed' } : {}}
+                                >
+                                    {publishMode === 'schedule' ? (
+                                        <><Clock size={18} /> Schedule Post</>
+                                    ) : (
+                                        <><UploadCloud size={18} /> Publish Video</>
+                                    )}
+                                    <ArrowRight size={16} />
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </>
