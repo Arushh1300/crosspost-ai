@@ -7,7 +7,7 @@ import './Auth.css';
 
 const Login = () => {
     const navigate = useNavigate();
-    const { login, loginWithDemo } = useAuth();
+    const { login } = useAuth();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({ email: '', password: '' });
     const [error, setError] = useState(null);
@@ -39,7 +39,7 @@ const Login = () => {
             window.location.href = '/dashboard';
         } catch (error) {
             console.error(error);
-            setError(error.message || 'Failed to sign in');
+            setError('Invalid email or password');
         } finally {
             setLoading(false);
         }
@@ -70,7 +70,7 @@ const Login = () => {
 
                     {error && (
                         <div style={{
-                            padding: '10px',
+                            padding: '10px 14px',
                             background: 'rgba(239, 68, 68, 0.1)',
                             border: '1px solid rgba(239, 68, 68, 0.2)',
                             color: '#EF4444',
@@ -79,22 +79,6 @@ const Login = () => {
                             fontSize: '0.9rem'
                         }}>
                             {error}
-                            <button
-                                onClick={loginWithDemo}
-                                style={{
-                                    marginTop: '8px',
-                                    padding: '4px 8px',
-                                    background: 'rgba(239, 68, 68, 0.1)',
-                                    color: '#EF4444',
-                                    border: '1px solid currentColor',
-                                    borderRadius: '4px',
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    width: '100%'
-                                }}
-                            >
-                                Continue in Demo Mode
-                            </button>
                         </div>
                     )}
 

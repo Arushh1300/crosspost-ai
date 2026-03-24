@@ -172,14 +172,6 @@ export const AuthProvider = ({ children }) => {
         navigate('/login');
     };
 
-    const loginWithDemo = () => {
-        setUser({
-            id: 'demo-user-123',
-            email: 'demo@crosspost.ai',
-            user_metadata: { full_name: 'Demo User' },
-        });
-        navigate('/dashboard');
-    };
 
     // ─── Inline loading screen (max 3 s) ─────────────────────────────────────
     if (loading) {
@@ -251,7 +243,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, signup, logout, loginWithDemo, isAuthenticated: !!user }}>
+        <AuthContext.Provider value={{ user, loading, login, signup, logout, isAuthenticated: !!user }}>
             {children}
         </AuthContext.Provider>
     );
