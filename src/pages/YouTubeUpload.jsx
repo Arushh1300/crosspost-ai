@@ -9,7 +9,11 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useYouTubeToken } from '../hooks/useYouTubeToken';
+import { checkUploadLimit } from '../services/tokenManager';
 import './YouTubeUpload.css';
+
+// ── Backend base URL ─────────────────────────────────────────────────────────
+const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:8081';
 
 const PRIVACY_OPTIONS = [
     { value: 'public',    label: 'Public',    icon: Globe,   desc: 'Anyone can search for and view' },
@@ -135,72 +139,68 @@ const YouTubeUpload = () => {
         setUploadProgress(0);
         setUploadError(null);
 
-        // ── Get a guaranteed-fresh access token ──────────────────────────────
-        const accessToken = await getValidToken(selectedChannel);
-        if (!accessToken) {
-            const msg = reconnectRequired
-                ? 'Your YouTube authorization has expired. Please reconnect your channel.'
-                : refreshError ?? 'Could not obtain a valid YouTube token.';
-            setUploadError(msg);
-            setViewState('ERROR');
-            return;
+        // ── Step 0: Pre-flight upload limit check ────────────────────────────
+        // Non-destructive read — does NOT deduct credits yet
+        try {
+            const { isLimitReached, uploadsUsed, uploadsLimit } = await checkUploadLimit(user.id);
+            if (isLimitReached) {
+                setUploadError(`You've reached your upload limit (${uploadsUsed}/${uploadsLimit}). Upgrade your plan to continue.`);
+                setViewState('ERROR');
+                return;
+            }
+        } catch (e) {
+            console.warn('[YouTubeUpload] Could not check limit — proceeding.', e);
         }
 
         const tagArray = tags.split(',').map(t => t.trim()).filter(Boolean);
 
-        const metadata = {
-            snippet: {
-                title:       title.trim(),
-                description: description.trim(),
-                tags:        tagArray.length > 0 ? tagArray : undefined,
-                categoryId:  '22', // People & Blogs
-            },
-            status: { privacyStatus: privacy },
-        };
-
         try {
-            // ── Step 1: Initiate resumable upload session ────────────────────
-            const initResponse = await fetch(
-                'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
-                {
-                    method: 'POST',
-                    headers: {
-                        Authorization:           `Bearer ${accessToken}`,
-                        'Content-Type':          'application/json; charset=UTF-8',
-                        'X-Upload-Content-Length': String(file.size),
-                        'X-Upload-Content-Type': file.type,
-                    },
-                    body: JSON.stringify(metadata),
-                }
-            );
+            // ── Step 1: Get resumable upload URI via backend ─────────────────
+            // The backend handles token validation, refresh, and retry-on-401.
+            // Credits are NOT deducted here.
+            const initiateRes = await fetch(`${SERVER_URL}/api/youtube/initiate-upload`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userId:      user.id,
+                    accountId:   selectedChannel.id,
+                    title:       title.trim(),
+                    description: description.trim(),
+                    tags:        tagArray,
+                    privacy,
+                    fileSize:    file.size,
+                    fileType:    file.type,
+                }),
+            });
 
-            if (!initResponse.ok) {
-                const errorData = await initResponse.json().catch(() => ({}));
-                const status    = initResponse.status;
-                if (status === 401) {
-                    setUploadError('YouTube token expired. Please reconnect your channel.');
-                } else if (status === 403) {
-                    const reason = errorData?.error?.errors?.[0]?.reason;
-                    setUploadError(
-                        reason === 'quotaExceeded'
-                            ? 'YouTube API daily quota exceeded. Try again tomorrow.'
-                            : 'Access denied. Check your YouTube channel permissions.'
-                    );
+            const initiateData = await initiateRes.json();
+
+            if (!initiateRes.ok || initiateData.error) {
+                const code = initiateData.code ?? '';
+                const msg  = initiateData.error ?? 'Failed to start upload.';
+
+                if (code === 'RECONNECT_REQUIRED') {
+                    setUploadError('Your YouTube authorization has expired. Please reconnect your channel.');
+                } else if (code === 'LIMIT_REACHED') {
+                    setUploadError(msg);
+                } else if (code === 'QUOTA_EXCEEDED') {
+                    setUploadError('YouTube API daily quota exceeded. Please try again tomorrow.');
                 } else {
-                    setUploadError(errorData?.error?.message ?? 'Failed to start upload.');
+                    setUploadError(msg);
                 }
                 setViewState('ERROR');
                 return;
             }
 
-            const uploadUri = initResponse.headers.get('Location');
+            const uploadUri = initiateData.uploadUri;
             if (!uploadUri) {
                 setUploadError('Failed to get upload URI from YouTube.');
                 setViewState('ERROR');
                 return;
             }
 
-            // ── Step 2: Upload with XHR for progress tracking ────────────────
+            // ── Step 2: Stream video bytes to YouTube (client-side XHR) ─────
+            // No credits deducted until this succeeds.
             await uploadWithProgress(uploadUri);
 
         } catch (err) {
@@ -231,9 +231,32 @@ const YouTubeUpload = () => {
                         const data    = JSON.parse(xhr.responseText);
                         const videoId = data.id;
                         setUploadedVideoId(videoId);
-                        await saveVideoRecord(videoId);
+
+                        // ── Confirm upload + deduct credit ───────────────────
+                        // Credits are ONLY deducted here — after YouTube confirmed the upload.
+                        // This prevents incorrect deductions on upload failure.
+                        try {
+                            await fetch(`${SERVER_URL}/api/youtube/confirm-upload`, {
+                                method:  'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    userId:      user.id,
+                                    accountId:   selectedChannel?.id,
+                                    videoId,
+                                    title:       title.trim(),
+                                    description: description.trim(),
+                                    privacy,
+                                    channelId:   selectedChannel?.channel_id,
+                                }),
+                            });
+                        } catch (confirmErr) {
+                            // Non-fatal — video is live; credit deduction failed
+                            // Will be retried / reviewed manually
+                            console.warn('[YouTubeUpload] confirm-upload call failed (non-fatal):', confirmErr);
+                        }
+
                         setViewState('SUCCESS');
-                        showToast('Video uploaded to YouTube!', 'success');
+                        showToast('Video uploaded to YouTube! 🎉', 'success');
                     } catch {
                         setUploadError('Upload completed but failed to parse response.');
                         setViewState('ERROR');
@@ -241,11 +264,12 @@ const YouTubeUpload = () => {
                 } else {
                     let msg = 'Upload failed.';
                     try {
-                        const err = JSON.parse(xhr.responseText);
-                        msg = err?.error?.message ?? msg;
+                        const errData = JSON.parse(xhr.responseText);
+                        msg = errData?.error?.message ?? msg;
                         if (xhr.status === 401) msg = 'YouTube token expired. Please reconnect your channel.';
                         if (xhr.status === 403) msg = 'YouTube API quota exceeded. Try again later.';
                     } catch { /* ignore */ }
+                    // ❌ No credit deduction on failure
                     setUploadError(msg);
                     setViewState('ERROR');
                 }
@@ -258,24 +282,7 @@ const YouTubeUpload = () => {
             xhr.send(file);
         });
 
-    const saveVideoRecord = async (videoId) => {
-        try {
-            await supabase.from('uploaded_videos').insert({
-                user_id:        user.id,
-                platform:       'youtube',
-                channel_id:     selectedChannel?.channel_id,
-                video_id:       videoId,
-                title:          title.trim(),
-                description:    description.trim(),
-                privacy_status: privacy,
-                video_url:      `https://www.youtube.com/watch?v=${videoId}`,
-                uploaded_at:    new Date().toISOString(),
-            });
-        } catch (err) {
-            // Non-fatal — the video is on YouTube; the DB record is secondary
-            console.error('[YouTubeUpload] Failed to save video record:', err);
-        }
-    };
+    // saveVideoRecord is now handled by the backend /api/youtube/confirm-upload
 
     const cancelUpload  = () => xhrRef.current?.abort();
     const resetForm     = () => { removeFile(); setChannelDropdownOpen(false); };

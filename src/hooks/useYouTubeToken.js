@@ -1,90 +1,89 @@
-import { useState, useCallback } from 'react';
-import { supabase } from '../lib/supabase';
-
 /**
- * useYouTubeToken
+ * useYouTubeToken — Enhanced Hook
  *
- * Returns a `getValidToken(account)` function that:
- *  1. Checks if `account.token_expires_at` is still valid (with a 5-min buffer)
- *  2. If valid,  returns the existing access_token immediately (no network call)
- *  3. If expired, calls the youtube-refresh-token edge function to get a new one
+ * Thin React wrapper around the tokenManager service.
+ * Provides React-friendly state (refreshError, reconnectRequired)
+ * alongside the core token functions.
  *
- * Usage:
- *   const { getValidToken, refreshError } = useYouTubeToken();
- *   const token = await getValidToken(account);
- *   if (!token) { ... handle error ... }
+ * Usage in components:
+ *   const { getValidToken, refreshError, reconnectRequired } = useYouTubeToken();
+ *   const token = await getValidToken(accountRow);
+ *   if (!token) { ... handle reconnect ... }
  */
-
-const REFRESH_BUFFER_MS = 5 * 60 * 1000; // 5 minutes
+import { useState, useCallback } from 'react';
+import {
+    getValidAccessToken,
+    refreshAccessToken as coreRefresh,
+    deductUploadCredit,
+    checkUploadLimit,
+} from '../services/tokenManager';
 
 export const useYouTubeToken = () => {
-    const [refreshError, setRefreshError] = useState(null);
-    const [reconnectRequired, setReconnectRequired] = useState(false);
+    const [refreshError,       setRefreshError]       = useState(null);
+    const [reconnectRequired,  setReconnectRequired]  = useState(false);
+    const [isRefreshing,       setIsRefreshing]       = useState(false);
 
     /**
-     * Returns a valid access_token for the given account row.
-     * Returns null if the token cannot be refreshed (user must reconnect).
+     * getValidToken(account)
+     *
+     * Returns a valid access_token for the account row.
+     * Sets refreshError / reconnectRequired state on failure.
+     * Returns null if the token cannot be obtained.
      */
     const getValidToken = useCallback(async (account) => {
         setRefreshError(null);
         setReconnectRequired(false);
+        setIsRefreshing(false);
 
         if (!account?.id) {
-            setRefreshError('No account provided.');
+            setRefreshError('No account selected.');
             return null;
         }
 
+        const REFRESH_BUFFER_MS = 5 * 60 * 1000;
         const expiresAt = account.token_expires_at ?? 0;
         const now = Date.now();
 
-        // Token still valid — return it immediately without any network call
+        // Fast path — no refresh needed
         if (expiresAt > now + REFRESH_BUFFER_MS) {
             return account.access_token;
         }
 
-        // Token expired — call the edge function to refresh it
+        // Refresh needed
+        setIsRefreshing(true);
+
         try {
-            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-            const anonKey     = import.meta.env.VITE_SUPABASE_ANON_KEY;
+            const result = await coreRefresh(account.id, account.platform ?? 'youtube');
 
-            const { data: { session } } = await supabase.auth.getSession();
-            const authHeader = session?.access_token
-                ? `Bearer ${session.access_token}`
-                : '';
-
-            const res = await fetch(
-                `${supabaseUrl}/functions/v1/youtube-refresh-token`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type':  'application/json',
-                        'Authorization': authHeader,
-                        'apikey':        anonKey ?? '',
-                    },
-                    body: JSON.stringify({ account_id: account.id }),
-                }
-            );
-
-            const data = await res.json();
-
-            if (!res.ok || data.error) {
-                if (data.code === 'RECONNECT_REQUIRED') {
+            if (!result || result.error) {
+                if (result?.code === 'RECONNECT_REQUIRED') {
                     setReconnectRequired(true);
-                    setRefreshError(data.error ?? 'YouTube authorization expired. Please reconnect.');
-                    return null;
+                    setRefreshError(
+                        result.error ?? 'Your YouTube authorization has expired. Please reconnect your channel.'
+                    );
+                } else {
+                    setRefreshError(result?.error ?? 'Failed to refresh YouTube token. Please try again.');
                 }
-                setRefreshError(data.error ?? 'Failed to refresh YouTube token.');
                 return null;
             }
 
-            return data.access_token;
-
+            return result.access_token;
         } catch (err) {
-            console.error('[useYouTubeToken] Refresh error:', err);
-            setRefreshError('Network error while refreshing YouTube token.');
+            console.error('[useYouTubeToken] Unexpected error:', err);
+            setRefreshError('A network error occurred while refreshing your YouTube token.');
             return null;
+        } finally {
+            setIsRefreshing(false);
         }
     }, []);
 
-    return { getValidToken, refreshError, reconnectRequired };
+    return {
+        getValidToken,
+        refreshError,
+        reconnectRequired,
+        isRefreshing,
+        // Re-export core functions so components can use them directly
+        deductUploadCredit,
+        checkUploadLimit,
+    };
 };

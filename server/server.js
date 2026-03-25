@@ -3,9 +3,15 @@ const express = require('express');
 const cors = require('cors');
 const OpenAI = require('openai');
 
+// ── YouTube upload + token management routes ──
+const youtubeRouter = require('./routes/youtube');
+
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// ── Mount routers ─────────────────────────────────────────────────────────
+app.use('/api/youtube', youtubeRouter);
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
